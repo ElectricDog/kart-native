@@ -54,6 +54,8 @@ jobs:
           find . -path ./.git -prune -o -type f -size +95M -print | sed 's|^\./||' > ../too-big.txt
           if [ -s ../too-big.txt ]; then echo "Left out (over 95 MB):"; cat ../too-big.txt; xargs -a ../too-big.txt rm -f; fi
           rm -rf .git
+          # Banana Native's own GitHub workflows: an Action may not push workflow files, and they must not run here.
+          if [ -d .github/workflows ]; then mv .github/workflows .github/upstream-workflows; fi
           git init -q -b upstream
           git config user.name "kart-native mirror"
           git config user.email "actions@users.noreply.github.com"
