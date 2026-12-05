@@ -21,6 +21,7 @@ Work in progress. Best measured setup on a Thor Max with Hold 60 fps off: Turnip
 - **Turnip render mode (experimental, off):** Game settings > Pick render mode by timing (Turnip only, next start). Render straight to memory left the menu in 0.1.10: it was slower on the Thor (`DM_VK_TU_SYSMEM=1` in env.txt still sets it).
 - **Lighter GPU barriers (experimental, off):** Game settings > Lighter GPU barriers, ported from Banana Native.
 - **Frame generation fixes from Banana Native (0.1.10):** generated frames keep the game's colours (this game's picture is sRGB, so they came out darker), no black bands on Turnip, and steadier pacing. With Frame rate cap 30 the game still runs at full speed, so cap 30 plus Frame generation x2 shows 60 even frames.
+- **Skip water and tyre-trail effects (off)**: Game settings. Skips the game's mesh-shader effects (some water surfaces, water effects, tyre trails), an idea from D2N, where it cut GPU time about 14% on a Retroid Pocket 5. Next start.
 - **Per-dispatch GPU timing** for testing: `DM_VK_GPUPROF_DISP=1` with `DM_VK_GPUPROF=50` times each compute shader separately (the costliest in races: `884e450372cf9ea3`, 0.58 ms a frame).
 - **In-app updates**: Settings > Updates > Check for updates installs new builds from this repository's releases.
 
