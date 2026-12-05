@@ -1,3 +1,58 @@
+diff --git a/android/app/build.gradle b/android/app/build.gradle
+index 625cab9..f032390 100644
+--- a/android/app/build.gradle
++++ b/android/app/build.gradle
+@@ -41,6 +41,10 @@ if (nxLive && !(signStore && signAlias && signPass && new File(signStore).isFile
+ def nxMinSdk = (providers.gradleProperty('nxMinSdk').getOrElse('33') as int)
+ if (nxMinSdk < 31 || nxMinSdk > 33) throw new GradleException("nxMinSdk must be 31, 32 or 33, not $nxMinSdk")
+ def nxLabel = providers.gradleProperty('nxLabel').getOrElse(nxApp ? "Banana Native $nxApp" : '')
++// -PnxUpdateRepo=<owner/name> gives a test app a GitHub repository to check for updates without an update.txt (a fork that publishes its own builds there,
++// signed with one key); an update.txt that names a source still replaces it. Empty (the default): test apps check only with an update.txt. The release app ignores it
++def nxUpdateRepo = providers.gradleProperty('nxUpdateRepo').getOrElse('')
++if (nxUpdateRepo && !(nxUpdateRepo ==~ /[A-Za-z0-9][A-Za-z0-9-]*\/[A-Za-z0-9._-]+/)) throw new GradleException("nxUpdateRepo must be owner/name, not $nxUpdateRepo")
+ // The build tag the launcher shows over the game and in its main screen, and writes as the first line of each game log: branch@commit[+dirty] (no build time: the commit and the signer identify a build)
+ def gitOut = { List<String> a -> try { providers.exec { commandLine(['git'] + a); ignoreExitValue = true }.standardOutput.asText.get().trim() } catch (Exception e) { '' } }
+ def commit = gitOut(['rev-parse', '--short=12', 'HEAD'])
+@@ -260,6 +264,7 @@ android {
+         buildConfigField 'String', 'NX_DIRTY', "\"${commit ? dirty : ''}\""
+         buildConfigField 'String', 'NX_RELEASE_KIND', "\"${nxVersion.endsWith('-preview') ? 'preview' : nxReleaseKind}\""
+         buildConfigField 'String', 'NX_MOVED_TO', "\"${nxMovedTo}\""
++        buildConfigField 'String', 'NX_UPDATE_REPO', "\"${nxUpdateRepo}\""
+         buildConfigField 'boolean', 'NX_LSFG', "$nxLsfg"
+         // true: the common host (libnxhost.so + libnxprofile_<id>.so + libnxlaunch.so; Native.load), false: a host and a shim per game
+         buildConfigField 'boolean', 'NX_COMMON', "$nxCommon"
+diff --git a/android/app/src/main/java/dev/nxnative/android/Updater.java b/android/app/src/main/java/dev/nxnative/android/Updater.java
+index c4bb932..1311843 100644
+--- a/android/app/src/main/java/dev/nxnative/android/Updater.java
++++ b/android/app/src/main/java/dev/nxnative/android/Updater.java
+@@ -63,7 +63,8 @@ import javax.net.ssl.HttpsURLConnection;
+  * Test apps never check, unless their files folder (Android/data/&lt;app&gt;/files/update.txt, adb) holds KEY=VALUE lines: repo=&lt;owner/name&gt; (a GitHub
+  * repository), forgejo=&lt;owner/name&gt; (a repository on git.eden-emu.dev), url=&lt;https URL of a releases list in the APIs' JSON; its assets may be on its
+  * own host or GitHub's&gt;, version=&lt;X.Y.Z the app takes as its own&gt; (a test app's versionName is no release version); the sources named are asked, in
+- * that order. Settings › Updates › Check for updates checks at once.
++ * that order. A test app built with -PnxUpdateRepo=&lt;owner/name&gt; (a fork that publishes its own signed builds on GitHub) checks that repository without the
++ * file; an update.txt naming a source replaces it. Settings › Updates › Check for updates checks at once.
+  */
+ final class Updater {
+     private Updater() {}
+@@ -139,11 +140,16 @@ final class Updater {
+     /** Whether this app checks at all: the release app, or a test app with an update.txt naming a repository or a URL */
+     static boolean available(Context c) { return !sources(c).isEmpty(); }
+ 
+-    /** The sources this app asks, in order: UpdateCheck.SOURCES in the release app, those update.txt names in a test app (none without it) */
++    /** The sources this app asks, in order: UpdateCheck.SOURCES in the release app, those update.txt names in a test app, else the build's own repository
++     *  (-PnxUpdateRepo, BuildConfig.NX_UPDATE_REPO: a fork's test app that publishes its builds there), else none */
+     static List<UpdateCheck.Source> sources(Context c) {
+         if (BuildConfig.NX_LIVE) return UpdateCheck.SOURCES;
+         java.util.Map<String, String> o = override(c);
+         List<UpdateCheck.Source> l = new ArrayList<>();
++        if (!o.containsKey("repo") && !o.containsKey("forgejo") && !o.containsKey("url") && !BuildConfig.NX_UPDATE_REPO.isEmpty()) {
++            l.add(UpdateCheck.github(BuildConfig.NX_UPDATE_REPO));
++            return l;
++        }
+         if (o.containsKey("repo")) l.add(UpdateCheck.github(o.get("repo")));
+         if (o.containsKey("forgejo")) l.add(UpdateCheck.forgejo(o.get("forgejo")));
+         if (o.containsKey("url")) {
 diff --git a/dm/games/0400C3F00006E000/README.md b/dm/games/0400C3F00006E000/README.md
 index 14a48f2..348ca70 100644
 --- a/dm/games/0400C3F00006E000/README.md

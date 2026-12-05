@@ -19,7 +19,7 @@ Details and sources: the "Kart Native on the AYN Thor Max" section the patch add
 
 ## Install and update
 
-Download the APK from **Releases** (or the build's artifact under **Actions**) and install it. Each build installs over the last one. **Never uninstall it to update**: that deletes its saves and prepared game. Export a pack from Banana Native (the game's ⋯ menu › Export pack…) and Import pack… here to skip preparing again, if the shader library versions match.
+Download the APK from **Releases** (or the build's artifact under **Actions**) and install it. Each build installs over the last one. From 0.1.5 on, the app checks this repository's releases itself: it offers a new build when it starts, and **Settings › Updates › Check for updates** checks at once (the first update asks you to allow installs from Kart Native). The repository has to stay public for that, since the app checks without signing in. **Never uninstall it to update**: that deletes its saves and prepared game. Export a pack from Banana Native (the game's ⋯ menu › Export pack…) and Import pack… here to skip preparing again, if the shader library versions match.
 
 ## Build
 
