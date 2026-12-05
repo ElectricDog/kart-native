@@ -15,8 +15,8 @@ Work in progress. Measured on a Thor Max with 0.1.5 (T30 driver, Hold 60 fps): r
   - **30 fps cap**, which keeps the race at full speed (an AYN Thor 16 GB held a median 29.9 fps there on Turnip Gen8 V39).
 - **Ordered tree culling (experimental, off)**: Game settings > Ordered tree culling. Ported from nx2android's Mario Kart fork: it fixes trees that vanish for one frame now and then on Adreno.
 - **Automatic core placement**: the renderer's two busiest threads go to the Thor's fastest cores (no setting needed; up from about 36 to 56 fps in races).
-- **Fewer pass splits (experimental, off)**: Game settings > Fewer pass splits. The game re-sets the same render targets mid-scene; the mesh emulation stopped there and broke the 3D scene into about 11 extra passes a frame. This prepares that geometry in fewer, larger batches instead.
-- **Per-dispatch GPU timing** for testing: `DM_VK_GPUPROF_DISP=1` with `DM_VK_GPUPROF=50` times each compute shader separately.
+- **Mesh look-ahead past render target changes** (`DM_VK_MESH_EMU_RT=1`, testing only): fewer mesh batches, but measured about 2 fps slower on the Thor, so it is off and not in Game settings.
+- **Per-dispatch GPU timing** for testing: `DM_VK_GPUPROF_DISP=1` with `DM_VK_GPUPROF=50` times each compute shader separately (the costliest in races: `884e450372cf9ea3`, 0.58 ms a frame).
 - **In-app updates**: Settings > Updates > Check for updates installs new builds from this repository's releases.
 
 Details and sources: the "Kart Native on the AYN Thor Max" section the patch adds to `dm/games/0400C3F00006E000/README.md`.
