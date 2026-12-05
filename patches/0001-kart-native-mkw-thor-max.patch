@@ -1,0 +1,208 @@
+diff --git a/dm/games/0400C3F00006E000/README.md b/dm/games/0400C3F00006E000/README.md
+index 14a48f2..2e88bc4 100644
+--- a/dm/games/0400C3F00006E000/README.md
++++ b/dm/games/0400C3F00006E000/README.md
+@@ -225,6 +225,15 @@ Current (2026-11-13, branch `mkw-wide`). Game settings > Aspect ratio lists 21:9
+ - **Not done:** the HUD of a split screen is not moved to its half of the picture (mkw-recomp does); no movie detection (a movie pane that covers the canvas keeps the whole picture, so a 16:9 movie would be stretched to a wider or narrower picture); content a 2D layout draws outside its 16:9 canvas (the character grid's off-canvas rows) shows in a narrower picture, as in Ocarina of Time; the picture is read at the start only.
+ - Pack: the rewrite has five more gates, so the pack needs Prepare again before this ships.
+ 
++## Kart Native on the AYN Thor Max
++
++Kart Native is a fork that builds this game alone (`-PnxGames=0400C3F00006E000 -PnxApp=kart`), with defaults for the AYN Thor Max (Snapdragon 8 Gen 2, Adreno 740, 16 GB). Current, 2026-12-04; nothing below is measured by the fork yet.
++
++- **Game resolution Phone 720p by default** (`android_window 1280x720`): handheld scale 2, +33 % game fps and −29 % GPU time against 1080p on the Adreno 840 ([Render resolution](#render-resolution-android-180), rH0 / rH2). The Adreno 740 has no `VK_EXT_mesh_shader` either, so the water and trail programs run through the mesh emulation, which costs more GPU time there.
++- **Turnip over the Thor's Qualcomm drivers** (two `recommend … driver=18` rows): the 2023 driver (`0x802a4035`) crashed in a burst of pipeline compiles (Ocarina of Time's note, Forgejo #182); the stock Vulkan 1.3.128 faulted in `vkCmdCopyBufferToImage` in this game ([Open](#open)); a system driver without `VK_EXT_map_memory_placed` has its draws off. Thor reports: Forgejo #374 (Turnip Gen8 V39, below), #409 (Ocarina of Time on a Thor Max: Qualcomm drivers crashed or flickered, no Turnip crashed).
++- **30 fps cap by default** (`recommend any fps_cap=30`): an AYN Thor 16 GB on Turnip Gen8 V39 with the cap at 30 held 24.6 / 29.9 / 62 fps (min / median / max of 98 readings), "runs very well" (Forgejo #374, 0.3.26). The cap runs two 1/60 s steps a frame, so the race keeps its speed ([Frame rate cap](#frame-rate-cap-android-180)).
++- **Ordered tree culling (experimental, off)**, Game settings option `DM_VK_ORDERED` (live): compute `0f682a395b9c31aa` (`DrivePassShaderDefault.sharcb#BAHS@0x30738`, 32 threads a workgroup) takes instance ranges with an atomic add whose result it uses. NVIDIA launches a small dispatch's workgroups in index order and Adreno does not, so the ranges come out in another order each frame; nx2android (elkir0, `feat/switch2-mkw` 6ba0796, Galaxy Z Fold on an Adreno 840) found its main view losing one cell of trees (200-300 draws) in about 1 present of 7, and none in 40 with its dispatches serialized. With the option on, a direct dispatch of that shader with 2-64 workgroups runs one `vkCmdDispatchBase` per workgroup with a barrier between them (`vka_draw.c` `ordered_dispatch`; its pipelines carry `VK_PIPELINE_CREATE_DISPATCH_BASE_BIT`, `vka_pso.c`). Open: whether this tree also flickers on this host (the base-instance fix above resolved the flicker seen here), and its cost on the Adreno 740.
++
+ ## Next on the phone
+ 
+ In the order they block. Line numbers are those of `dm/gfx/vk_android/vka_tex.c` at ba792d46.
+diff --git a/dm/games/0400C3F00006E000/game.tsv b/dm/games/0400C3F00006E000/game.tsv
+index ec7d9aa..7280404 100644
+--- a/dm/games/0400C3F00006E000/game.tsv
++++ b/dm/games/0400C3F00006E000/game.tsv
+@@ -82,3 +82,19 @@ aspect	21:9
+ aspect	4:3
+ aspect	10:9
+ aspect	1:1
++
++# Kart Native (Mario Kart World only, tuned for the AYN Thor Max: Snapdragon 8 Gen 2, Adreno 740, 16 GB).
++# Default Game resolution Phone 720p, handheld graphics scale 2 (1280x720): +33 % game fps and -29 % GPU time against 1080p on an Adreno 840 (README.md "Render
++# resolution", runs rH0 / rH2); the Adreno 740 has less GPU to spare. A player's own choice still wins.
++android_window	1280x720
++# Turnip over the system driver on the Thor's Qualcomm drivers: the 2023 driver (0x802a4035, below 0x80320000) crashed in a burst of pipeline compiles (Ocarina of Time's
++# note, Forgejo #182) and the stock Vulkan 1.3.128 faulted in vkCmdCopyBufferToImage in this game (README.md "Open", 2026-12-04); a system driver without
++# VK_EXT_map_memory_placed draws nothing. Thor reports on Turnip: Forgejo #374 (Turnip Gen8 V39), #409 (no crash on any Turnip). README.md "Kart Native on the AYN Thor Max".
++recommend	driver.id=8,driver.version<0x80320000	driver=18
++# Same choice where the system driver lacks VK_EXT_map_memory_placed (README.md "Kart Native on the AYN Thor Max"): without placed maps the game's draws are off.
++recommend	driver.id=8,ext.VK_EXT_map_memory_placed=0	driver=18
++# 30 fps cap: an AYN Thor 16 GB on Turnip Gen8 V39 held 29.9 fps median (24.6 min) at the cap, "runs very well" (Forgejo #374, 0.3.26); fps_steps keeps full game speed
++# at 30 (README.md "Frame rate cap"), where the game's own mode would flip 1 <-> 2 with its frame time. README.md "Kart Native on the AYN Thor Max".
++recommend	any	fps_cap=30
++# Experimental, off by default (vka_draw.c ordered_dispatch): the tree instance allocator 0f682a395b9c31aa run one workgroup at a time on Adreno (nx2android 6ba0796)
++option	DM_VK_ORDERED	Ordered tree culling (experimental)	Fixes trees that vanish for a frame now and then on Adreno by running one small compute shader in order. Costs well under 1 ms a frame	live
+diff --git a/dm/gfx/vk_android/vka.h b/dm/gfx/vk_android/vka.h
+index e64b279..acbde8f 100644
+--- a/dm/gfx/vk_android/vka.h
++++ b/dm/gfx/vk_android/vka.h
+@@ -569,6 +569,8 @@ VkPipeline vka_gfx_pipeline(vka_shader *const sh[VKA_NSTAGE], const vka_layout *
+ extern _Thread_local int vka_pso_wait;   // after vka_gfx_pipeline / vka_cs_pipeline_frame returned NULL: 1 when the pipeline is still being made in the background (the draw waits, no failure), 0 when it was refused
+ VkPipeline vka_cs_pipeline(vka_shader *cs, const vka_layout *lay);
+ VkPipeline vka_cs_pipeline_frame(vka_shader *cs, const vka_layout *lay);   // a dispatch's: VK_NULL_HANDLE while the asynchronous threads make it (DM_VK_CS_ASYNC), the dispatch then skipped
++int vka_ordered_key(uint64_t key);                    // Kart Native: a DM_VK_ORDERED_KEYS shader, whose pipelines take VK_PIPELINE_CREATE_DISPATCH_BASE_BIT (vka_pso.c)
++int vka_pso_dispatch_base(VkPipeline p, uint64_t key);   // 1 when p was made with that flag for key (vka_draw.c ordered_dispatch)
+ VkPipeline vka_cs_pipeline_img(vka_shader *cs, const vka_layout *lay, uint64_t umask, uint64_t smask);   // with vka_shader_img_module's module; VK_NULL_HANDLE = none (then the base one)
+ void vka_pso_save(int force);         // the VkPipelineCache and the prewarm list to the app's files (DM_TEMP): due DM_VK_PCACHE_SAVE_S after the last save, on the saver thread; force 1 = now, on the caller's; 2 = after a slow pipeline (due DM_VK_PCACHE_SAVE_SLOW_S)
+ void vka_pso_waits(uint64_t *save_ns, uint64_t *pw_wait_ns);   // cumulative: time saving the cache (saver thread), the frame path's waits for a prewarm thread making the same pipeline
+diff --git a/dm/gfx/vk_android/vka_ctl.c b/dm/gfx/vk_android/vka_ctl.c
+index 5ddf910..ff3c8df 100644
+--- a/dm/gfx/vk_android/vka_ctl.c
++++ b/dm/gfx/vk_android/vka_ctl.c
+@@ -69,7 +69,7 @@ static const char *const g_restart[] = {"DM_VK_VRS", "DM_VK_VALIDATE", "DM_VK_HO
+ static const char *const g_live[] = {"DM_VK_DRAW", "DM_VK_VRS_COARSE", "DM_VK_VRS_RATE", "DM_VK_VRS_PASSES", "DM_VK_STATS", "DM_VK_HANG_S", "DM_VK_HANG_EXIT", "DM_VK_FRAME_RATE", "DM_VK_FRAME_RATE_HOLD", "DM_VK_PCACHE_SAVE_S", "DM_VK_GPL_GIVEUP", "DM_VK_GPL_PROBE", "DM_VK_PREWARM_KEEP", "DM_VK_PRETRANSFORM", "DM_VK_FSR", "DM_VK_FSR_SHARP", "DM_VK_TEX_TRACK",
+                                      "DM_VK_CHUNK", "DM_VK_PASS_CLEARS", "DM_VK_PASS_KEEP", "DM_VK_DYN_FILTER", "DM_VK_PROF", "DM_VK_ROWS", "DM_VK_SYNCLOG", "DM_VK_UBWC", "DM_VK_IMG_UPGRADE", "DM_VK_DONE_LAST", "DM_VK_AFF_REPLAY", "DM_VK_AFF_ALL",
+                                      "DM_VK_NANSCAN_DUMP", "DM_VK_TEX_STATS", "DM_VK_TEX_STATS_LINES", "DM_VK_TEX_STATS_DRAWS", "DM_VK_TEX_STATS_TABLE", "DM_VK_RT_LOG", "DM_VK_RT_LOG_LINES", "DM_VK_VB_FILTER", "DM_VK_ENC_BATCH", "DM_VK_ENC_SPIN", "DM_VK_BAR_KEEP", "DM_VK_DRV_MEMO", "DM_VK_PUSH_DELTA", "DM_VK_UPLOAD_MT", "DM_VK_UPLOAD_MT_MIN",
+-                                     "DM_LSFG", "DM_LSFG_MULT", "DM_LSFG_TARGET", "DM_LSFG_FLOW", "DM_VK_DISPATCH_ORDER",
++                                     "DM_LSFG", "DM_LSFG_MULT", "DM_LSFG_TARGET", "DM_LSFG_FLOW", "DM_VK_DISPATCH_ORDER", "DM_VK_ORDERED", "DM_VK_ORDERED_MAX",
+                                      "DM_VK_NDSR", "DM_VK_NDSR_SHARP", "DM_VK_NDSR_INPUT", "DM_VK_PRESENT_NEAREST", "DM_VK_PRESENT_SCALE", NULL};   // (the Upscaler: the in-game panel sends the first, second and fourth; Screen scaling the last)
+ static int in(const char *const *t, const char *k) { for (; *t; t++) if (!strcmp(*t, k)) return 1; return 0; }
+ 
+diff --git a/dm/gfx/vk_android/vka_draw.c b/dm/gfx/vk_android/vka_draw.c
+index e453328..35e3711 100644
+--- a/dm/gfx/vk_android/vka_draw.c
++++ b/dm/gfx/vk_android/vka_draw.c
+@@ -1390,6 +1390,22 @@ static void spill_dispatch(uint32_t x, uint32_t y, uint32_t z, uint64_t ns) {
+     #undef PART
+     #undef MIN
+ }
++// Kart Native: ordered allocating dispatches (vka_pso.c cs_obtain's note; nx2android 6ba0796, MIT). DM_VK_ORDERED=1 (live, off by default) runs a direct dispatch of a
++// DM_VK_ORDERED_KEYS shader with 2..DM_VK_ORDERED_MAX (default 64) workgroups as one vkCmdDispatchBase per workgroup in index order, x fastest, a barrier between them,
++// so its atomic allocations come out in the order NVIDIA's in-order launch gives. Only on a pipeline made with the base flag for that key (vka_pso_dispatch_base);
++// indirect dispatches and spilled ones are left alone. Cost on the Adreno 840 in nx2android: 0.1-0.7 ms of GPU a frame for 6 shaders in play.
++static uint64_t g_ordered;
++static int ordered_dispatch(VkPipeline p, uint64_t key, uint32_t x, uint32_t y, uint32_t z) {
++    if (!VKA_ENV("DM_VK_ORDERED", 0) || !vka_ordered_key(key)) return 0;
++    uint64_t n = (uint64_t)x * y * z;
++    if (n < 2 || n > (uint64_t)VKA_ENV("DM_VK_ORDERED_MAX", 64) || !vka_pso_dispatch_base(p, key)) return 0;
++    for (uint32_t zz = 0; zz < z; zz++) for (uint32_t yy = 0; yy < y; yy++) for (uint32_t xx = 0; xx < x; xx++) {
++        if (xx | yy | zz) vka_barrier(g_cb);
++        vk.vkCmdDispatchBase(g_cb, xx, yy, zz, 1, 1, 1);
++    }
++    if (!g_ordered++) VLOG("ordered dispatch: %016llx runs its %llu workgroups one at a time, in order (DM_VK_ORDERED)", (unsigned long long)key, (unsigned long long)n);
++    return 1;
++}
+ static int gmem_log(VkDescriptorBufferInfo *bi) {
+     if (vka_tex_gml_take(bi)) return 1;   // read when the submission is done: the textures over the pages its stores wrote are uploaded again
+     size_t n = vka_gml_bytes(vka_shader_lib_differs());   // (none free: a cleared one nobody reads, of the playing library's format, vka_gml.h)
+@@ -3501,6 +3517,7 @@ void vka_dispatch(vka_dstate *d, const p_dispatch *dp) {
+     if (dp->ind) vk.vkCmdDispatchIndirect(g_cb, ib, io);
+     else if (dp->x > 0 && dp->y > 0 && dp->z > 0) {
+         if (sb && (uint64_t)dp->x * dp->y * dp->z > ns) spill_dispatch((uint32_t)dp->x, (uint32_t)dp->y, (uint32_t)dp->z, ns);
++        else if (!sb && ordered_dispatch(p, sh[5]->key, (uint32_t)dp->x, (uint32_t)dp->y, (uint32_t)dp->z)) {}
+         else vk.vkCmdDispatch(g_cb, (uint32_t)dp->x, (uint32_t)dp->y, (uint32_t)dp->z);
+     }
+     disp_count(sh[5]->key, dp->caller, dp->ind ? 0 : (uint64_t)(dp->x > 0 ? dp->x : 0) * (uint64_t)(dp->y > 0 ? dp->y : 0) * (uint64_t)(dp->z > 0 ? dp->z : 0));
+diff --git a/dm/gfx/vk_android/vka_pso.c b/dm/gfx/vk_android/vka_pso.c
+index 0d9a646..f257c46 100644
+--- a/dm/gfx/vk_android/vka_pso.c
++++ b/dm/gfx/vk_android/vka_pso.c
+@@ -1742,6 +1742,28 @@ static int csw_wait(gval *g, vka_shader *cs, const vka_layout *lay, VkShaderModu
+     }
+     return done;
+ }
++// Kart Native: ordered allocating dispatches, after nx2android (elkir0, branch feat/switch2-mkw, 6ba0796, MIT). A compute shader that takes instance ranges with an
++// atomic add on a storage buffer gets them in workgroup launch order; NVIDIA starts a small dispatch's workgroups in index order, Adreno does not, and Mario Kart
++// World's 0f682a395b9c31aa (22 workgroups) dropped a cell of trees (200-300 draws) in about 1 present of 7 on an Adreno 840. Pipelines of the keys in
++// DM_VK_ORDERED_KEYS (hex, comma-separated, read once; default that shader) are made with VK_PIPELINE_CREATE_DISPATCH_BASE_BIT and noted with their key, so
++// vka_draw.c can run their small direct dispatches one workgroup at a time (DM_VK_ORDERED, live, off by default). The flag follows the key, never the switch.
++static pthread_once_t g_ok_once = PTHREAD_ONCE_INIT; static uint64_t g_ok_keys[16]; static int g_ok_n;
++static void ok_init(void) {
++    const char *s = getenv("DM_VK_ORDERED_KEYS"); if (!s) s = "0f682a395b9c31aa";
++    for (const char *q = s; *q && g_ok_n < 16;) { char *e; unsigned long long k = strtoull(q, &e, 16); if (e == q) break; if (k) g_ok_keys[g_ok_n++] = k; q = *e == ',' ? e + 1 : e; }
++}
++int vka_ordered_key(uint64_t key) { pthread_once(&g_ok_once, ok_init); for (int i = 0; i < g_ok_n; i++) if (g_ok_keys[i] == key) return 1; return 0; }
++static struct { VkPipeline p; uint64_t key; } g_obase[64]; static int g_nobase;
++static void obase_add_locked(VkPipeline p, uint64_t key) {   // (g_mu held) a key a reused handle no longer matches leaves that entry harmless
++    for (int i = 0; i < g_nobase; i++) if (g_obase[i].p == p) { g_obase[i].key = key; return; }
++    if (g_nobase < 64) { g_obase[g_nobase].p = p; g_obase[g_nobase].key = key; g_nobase++; }
++}
++// 1 when p was made with VK_PIPELINE_CREATE_DISPATCH_BASE_BIT for this key (vka_draw.c ordered_dispatch)
++int vka_pso_dispatch_base(VkPipeline p, uint64_t key) {
++    int r = 0; pthread_mutex_lock(&g_mu);
++    for (int i = 0; i < g_nobase && !r; i++) r = g_obase[i].p == p && g_obase[i].key == key;
++    pthread_mutex_unlock(&g_mu); return r;
++}
+ static VkPipeline cs_obtain(vka_shader *cs, const vka_layout *lay, int prewarm, int *made, uint64_t umask, uint64_t smask, int frame) {
+     *made = 0; vka_pso_wait = 0;
+     if (VKA_ENV("DM_VK_SKIP_NDVE", 1) && vka_is_ndve_key(cs->key)) return VK_NULL_HANDLE;
+@@ -1771,7 +1793,8 @@ static VkPipeline cs_obtain(vka_shader *cs, const vka_layout *lay, int prewarm,
+             uint32_t pin = (cs->e->flags & DMSH_VK_F_SUBGROUP) ? vka_shader_sg_pin(DMSH_VK_STAGE_CS) : 0;
+             VkPipelineShaderStageRequiredSubgroupSizeCreateInfo rsg = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_REQUIRED_SUBGROUP_SIZE_CREATE_INFO, .requiredSubgroupSize = pin};
+             int spill = 0; for (unsigned i = 0; i < cs->e->bind_count; i++) if (cs->b[i].kind == DMSH_VK_KIND_SHARED_SPILL) spill = 1;
+-            VkComputePipelineCreateInfo ci = {VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO, .flags = (spill ? VK_PIPELINE_CREATE_DISPATCH_BASE_BIT : 0) | VK_PIPELINE_CREATE_FAIL_ON_PIPELINE_COMPILE_REQUIRED_BIT,
++            int ordered = vka_ordered_key(cs->key);   // Kart Native (above)
++            VkComputePipelineCreateInfo ci = {VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO, .flags = (spill || ordered ? VK_PIPELINE_CREATE_DISPATCH_BASE_BIT : 0) | VK_PIPELINE_CREATE_FAIL_ON_PIPELINE_COMPILE_REQUIRED_BIT,
+                 .layout = lay->layout, .stage = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .pNext = pin ? &rsg : NULL, .stage = VK_SHADER_STAGE_COMPUTE_BIT, .module = csm, .pName = "main"}};
+             VkPipeline p = VK_NULL_HANDLE; uint64_t t0 = now_ns();
+             VkResult r = vk.vkCreateComputePipelines(V.dev, g_pc, 1, &ci, NULL, &p);
+@@ -1779,6 +1802,7 @@ static VkPipeline cs_obtain(vka_shader *cs, const vka_layout *lay, int prewarm,
+             if (r != VK_SUCCESS) p = VK_NULL_HANDLE;
+             pthread_mutex_lock(&g_mu);
+             g_create_ns += dns;
++            if (p && ordered) obase_add_locked(p, cs->key);
+             if (p) { g_ncs++; g_made++; g_frame_made++; g_probe_hit++; g_create_ms += dns / 1e6; g->p = p; g->busy = 0; pthread_cond_broadcast(&g_busy_cv); }
+             else { g_probe_miss++; g_probe_miss_ns += dns; }
+             pthread_mutex_unlock(&g_mu);
+@@ -1803,7 +1827,8 @@ static void cs_build(gval *g, vka_shader *cs, const vka_layout *lay, VkShaderMod
+     VkPipelineShaderStageRequiredSubgroupSizeCreateInfo rsg = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_REQUIRED_SUBGROUP_SIZE_CREATE_INFO, .requiredSubgroupSize = pin};
+     int spill = 0;   // shared memory in the spill buffer (vka_draw.c spill_dispatch): dispatched in parts with a base workgroup
+     for (unsigned i = 0; i < cs->e->bind_count; i++) if (cs->b[i].kind == DMSH_VK_KIND_SHARED_SPILL) spill = 1;
+-    VkComputePipelineCreateInfo ci = {VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO, .flags = spill ? VK_PIPELINE_CREATE_DISPATCH_BASE_BIT : 0, .layout = lay->layout,
++    int ordered = vka_ordered_key(cs->key);   // Kart Native: ordered allocating dispatches (cs_obtain's note)
++    VkComputePipelineCreateInfo ci = {VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO, .flags = spill || ordered ? VK_PIPELINE_CREATE_DISPATCH_BASE_BIT : 0, .layout = lay->layout,
+         .stage = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .pNext = pin ? &rsg : NULL, .stage = VK_SHADER_STAGE_COMPUTE_BIT, .module = csm, .pName = "main"}};
+     VkPipeline p = VK_NULL_HANDLE; VkResult r; int over = 0;
+     // Shared memory past the device's limit is invalid usage (the driver may refuse, crash or run it with less). The translator keeps a program's shared memory past
+@@ -1818,6 +1843,7 @@ static void cs_build(gval *g, vka_shader *cs, const vka_layout *lay, VkShaderMod
+     else { int bs = build_begin("compute pipeline", cs->key, 0); r = vk.vkCreateComputePipelines(V.dev, g_pc, 1, &ci, NULL, &p); build_end(bs); }
+     pthread_mutex_lock(&g_mu);
+     if (over) { p = VK_NULL_HANDLE; g_ncs_over++; } else if (r) { p = VK_NULL_HANDLE; g_nfail++; } else { g_ncs++; g_made++; if (!prewarm && !async) g_frame_made++; }
++    if (p && ordered) obase_add_locked(p, cs->key);
+     { uint64_t dns = now_ns() - t0; g_create_ms += dns / 1e6; if (!prewarm && !async) g_create_ns += dns; }
+     __atomic_store_n(&g->p, p, __ATOMIC_RELEASE); __atomic_store_n(&g->busy, 0, __ATOMIC_RELEASE); pthread_cond_broadcast(&g_busy_cv);
+     pthread_mutex_unlock(&g_mu);
+diff --git a/docs/agents/game-patches.md b/docs/agents/game-patches.md
+index ecf23d0..8b4cde8 100644
+--- a/docs/agents/game-patches.md
++++ b/docs/agents/game-patches.md
+@@ -44,6 +44,7 @@ Every patch bound tighter than it could be: the open gaps, then the blocked, kep
+ | `game` → `host` | MTL4Compiler pipelines on iOS | rendering | gap | judgement | 1 | `pso_mtl4`: [The Legend of Zelda: Breath of the Wild](../../dm/games/01007EF00011E000/README.md) | a setting the game was tested with on an iPhone: a default for every game after `regress.py check` on the games |
+ | `game` → `host` | NonUniform on dynamically indexed texture arrays outside the texture pool | shaders | gap | judgement | 1 | `nonuniform_texture_arrays`: [Fire Emblem Fortune's Weave](../../dm/games/04007EF01F8AE000/README.md) | the translator never marks such an index NonUniform; asking for it in the translator would serve every game but moves every game's shader library, and the cost on other games' shaders is not measured |
+ | `game` → `host` | present snapshots | rendering | gap | judgement | 1 | `present_snap`: [The Legend of Zelda: Breath of the Wild](../../dm/games/01007EF00011E000/README.md) | a setting the game was tested with: a default for every game after `regress.py check` on the games |
++| `game` → `host` | the Android launcher's default Game resolution | frame rate | gap | judgement | 1 | `android_window`: [Mario Kart World](../../dm/games/0400C3F00006E000/README.md) | a workaround while the game's upscaler is too slow on Adreno with Turnip at 1080p: the faster upscaler makes it unneeded |
+ | `game` → `host` | the languages the game ships: another language becomes the nearest it has | runtime | gap | judgement | 1 | `languages`: [The Legend of Zelda: Ocarina of Time](../../dm/games/0400486024DEC000/README.md) | a console gives a game a language of its control data (NACP), which a .nup does not carry: the list comes from the package's own data when the control data can be read (a phone's Thai reached a game that has none) |
+ | `build` → `engine` | the dynamic resolution's level lists, lowered at load to fit DM_WINDOW_SIZE (the Android launcher's Game resolution) | rendering | gap | judgement | 1 | `res_levels`: [Pokemon Pokopia](../../dm/games/0400A3A01EE4C000/README.md) | KTGL's size table and level lists, at fixed offsets per main build; a fingerprint of the controller that picks the list (oe::GetOperationMode, oe::GetCurrentGraphicsScale, the 34-level table) could find them in other KTGL games |
+ | `build` → `engine` | the dynamic resolution's range steered while the game runs (DM_DRS, the Android launcher's Dynamic resolution) | rendering | gap | judgement | 1 | `drs_ctl`: [Donkey Kong Bananza](../../dm/games/040074A01BF12000/README.md) | four places in sead / agl's MaintainGpuPercentage controller, at fixed offsets per main build (each checked for its instruction); a fingerprint of the controller could find them in other games on that engine |
+@@ -838,6 +839,7 @@ Profile keys (`game.tsv`) whose value changes what the host does, set away from
+ 
+ | Key and value | Games | Binding | Why |
+ |---|---|---|---|
++| `android_window 1280x720` | [Mario Kart World](../../dm/games/0400C3F00006E000/README.md) | `game` → `host`, gap | a workaround while the game's upscaler is too slow on Adreno with Turnip at 1080p: the faster upscaler makes it unneeded |
+ | `android_window 1920x1080` | [Fire Emblem Fortune's Weave](../../dm/games/04007EF01F8AE000/README.md) | `game`, at goal | the same default as without the key (Phone 1080p), named in the profile so that one line changes the game's default output (Fire Emblem Fortune's Weave: handheld; original would give docked) |
+ | `android_window original` | [Mario Tennis Fever](../../dm/games/0400D4201C6EA000/README.md) | `game`, at goal | a game with graphics_scale rows whose start is not Phone 1080p keeps that start as its default (Mario Tennis Fever: console scale 1, 2048x1152), so adding the rows changes no player's picture |
+ | `av1_decoder dav1d` | [Fire Emblem Fortune's Weave](../../dm/games/04007EF01F8AE000/README.md) | `game` → `host`, gap | the default decoder drops frames of this game's movies on the phone; frame-parallel dav1d for every game once it is checked on the other games' movies |
+diff --git a/docs/env_switches.tsv b/docs/env_switches.tsv
+index 3f4b098..1ee4b43 100644
+--- a/docs/env_switches.tsv
++++ b/docs/env_switches.tsv
+@@ -678,6 +678,9 @@ DM_VK_OCCLUSION	switch	`0` (Android, read once at the first samples-passed reset
+ DM_VK_ONE_LANE	switch	`=1` (Android, restart) runs the profile's `subgroup_one_lane` shaders' subgroup operations as one-invocation subgroups on any driver, not only Qualcomm's own (`VK_DRIVER_ID_QUALCOMM_PROPRIETARY`, the default); `0` turns the profile's off on every driver; `=<key>[,<key>...]` adds those shaders on any driver (where the profile's are off, those only); `=1,<key>[,<key>...]` both
+ DM_VK_ONE_LANE_BASE	switch	`0` (Android, restart; default 1) a compute shader whose subgroup operations run as one-invocation subgroups takes its base module, not its `DMSH_VK_MOD_SHUFFLE_LDS` one (which addresses whole subgroups through `SubgroupId`), and a module that addresses whole subgroups is not rewritten as one-invocation subgroups; `0` both as before
+ DM_VK_OQ_SPLIT_PASS	diagnostic	0 or 1 to override closing a depth pass after an active occlusion query is reported. On Qualcomm when the game profile's `occlusion_split_pass` is on (Ocarina of Time's is off: it cost 2.3x the GPU time on an Adreno 840, so that game offers it as Game settings › Game › Keep cave walls (Qualcomm), also a live switch in the in-game panel's General tab). Live.
++DM_VK_ORDERED	switch	`1` (Android, live; Kart Native, off by default) runs a small direct dispatch (2 to `DM_VK_ORDERED_MAX` workgroups) of a `DM_VK_ORDERED_KEYS` shader one workgroup at a time, in index order, a barrier between them, so its atomic instance allocations come out as NVIDIA's in-order launch gives them (Mario Kart World's trees dropping a cell now and then on Adreno: nx2android 6ba0796; `vka_draw.c` `ordered_dispatch`)
++DM_VK_ORDERED_KEYS	switch	`=<hex key>[,…]` (Android, read at start; Kart Native) the compute shaders `DM_VK_ORDERED` may serialize, whose pipelines are made with `VK_PIPELINE_CREATE_DISPATCH_BASE_BIT` (default `0f682a395b9c31aa`, Mario Kart World's tree instance allocator; `vka_pso.c`)
++DM_VK_ORDERED_MAX	switch	`=<n>` (Android, live; Kart Native) the most workgroups a dispatch `DM_VK_ORDERED` serializes (default 64)
+ DM_VK_OVERLAY	switch	`0` (Android, live, 1) the launcher's overlay (build tag, frame rate and its items) is shown by Android views over the game instead of being drawn by the present into the game's images (`vka_present.c` `ovl_draw`; the views made the app's window draw and the compositor blend a second changing layer, issue #34)
+ DM_VK_PACE_LOG	diagnostic	`=<ms>` (Android, live, 5000) a `[vk] pace` line every that many ms: intervals, fps, GPU busy and span p50/p90, the replay's recording and its CPU time, draws, GPU clock floor, ADPF mode, window rate and panel refresh, thermal status and headroom, CPU clocks; `0` off; and a `[vk] pace cost` line: the recording split into draws, texture prepare, submission start, commit and other records, the replay and encoder threads' time on a core, waiting for one and their switches, the encoder's time by kind of call, the draw path by phase (`DM_VK_PACE_PROF`)
+ DM_VK_PACE_PROF	diagnostic	`=<n>` (Android, live: the next submission, 16) with `DM_VK_PACE_LOG`, one draw in n is timed by phase for the `[vk] pace cost` line (ten counter reads in such a draw); `0` none (the line then has no draw path part); `DM_VK_PROF=1` times every draw

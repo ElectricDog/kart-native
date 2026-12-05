@@ -4,7 +4,26 @@ A fork of [Banana Native](https://git.eden-emu.dev/Wick3dPhant0m/BananaNative) t
 
 It installs as its own app beside Banana Native and does not replace it. Like Banana Native, it contains no game files, keys or firmware: you need your own dump of the game, made from your own console.
 
-Work in progress.
+Work in progress: nothing here is tested on a Thor yet.
+
+## What it changes
+
+- **Mario Kart World only**, app ID `dev.nxnative.android.kart`, named "Kart Native": installs beside Banana Native.
+- **Thor Max defaults** (a player's own choice in Game settings still wins):
+  - Game resolution **Phone 720p** (handheld scale 2): about a third more fps than 1080p in Banana Native's measurements.
+  - **Turnip** instead of the Thor's Qualcomm driver, which crashes in this game.
+  - **30 fps cap**, which keeps the race at full speed (an AYN Thor 16 GB held a median 29.9 fps there on Turnip Gen8 V39).
+- **Ordered tree culling (experimental, off)**: Game settings > Ordered tree culling. Ported from nx2android's Mario Kart fork: it fixes trees that vanish for one frame now and then on Adreno.
+
+Details and sources: the "Kart Native on the AYN Thor Max" section the patch adds to `dm/games/0400C3F00006E000/README.md`.
+
+## Install and update
+
+Download the APK from **Releases** (or the build's artifact under **Actions**) and install it. Each build installs over the last one. **Never uninstall it to update**: that deletes its saves and prepared game. Export a pack from Banana Native (the game's ⋯ menu › Export pack…) and Import pack… here to skip preparing again, if the shader library versions match.
+
+## Build
+
+The `build-apk` workflow runs on every change to `patches/` (or by hand from the Actions tab). It needs one repository secret, `KN_DEBUG_KEYSTORE` (the base64 of the signing keystore), so every build has the same key.
 
 ## Layout
 

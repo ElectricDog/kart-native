@@ -1,0 +1,127 @@
+# Builds the Kart Native APK: Banana Native (the `upstream` branch) with patches/ applied, Mario Kart World only (-PnxGames), as its own app (-PnxApp=kart).
+# The on-device packer (CPython, the shader translator, SPIRV-Tools) is taken from the matching Banana Native release APK (upstream.env), as Hokkaido does:
+# the patches leave the translator's sources alone, so its library still matches this tree (build.gradle checks it with xlate_tree.py --check-lib).
+name: build-apk
+
+on:
+  push:
+    branches: [main]
+    paths: [patches/**, upstream.env, .github/workflows/build-apk.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-apk
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    env:
+      NX_GAMES: 0400C3F00006E000
+    steps:
+      - name: Check out the fork
+        uses: actions/checkout@v4
+        with:
+          path: fork
+
+      - name: Check out Banana Native (upstream branch)
+        uses: actions/checkout@v4
+        with:
+          ref: upstream
+          path: bn
+
+      - name: Signing key
+        # One key for every build, so each APK installs over the last one and saves stay. Without the secret the build still runs (a check that
+        # it compiles) with a throwaway key, but publishes nothing: an APK with another key would only install after an uninstall, which deletes saves.
+        env:
+          KN_DEBUG_KEYSTORE: ${{ secrets.KN_DEBUG_KEYSTORE }}
+        run: |
+          mkdir -p ~/.android
+          if [ -z "$KN_DEBUG_KEYSTORE" ]; then
+            echo "::warning::No KN_DEBUG_KEYSTORE secret: this build only checks that the APK builds and publishes nothing."
+            echo "KN_PUBLISH=0" >> "$GITHUB_ENV"
+            keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android \
+              -keyalg RSA -keysize 2048 -validity 30 -dname "CN=throwaway" > /dev/null
+          else
+            echo "KN_PUBLISH=1" >> "$GITHUB_ENV"
+            echo "$KN_DEBUG_KEYSTORE" | base64 -d > ~/.android/debug.keystore
+          fi
+          keytool -list -keystore ~/.android/debug.keystore -storepass android | grep -i "SHA-256" || true
+
+      - name: Apply the patches
+        working-directory: bn
+        run: |
+          git config user.name "kart-native build"
+          git config user.email "actions@users.noreply.github.com"
+          for p in ../fork/patches/*.patch; do echo "applying $p"; git apply --whitespace=nowarn "$p"; done
+          git add -A
+          git commit -q -m "Kart Native patches"
+          git log --oneline -2
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+          cache-dependency-path: bn/android/app/**/*.gradle*
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install NDK, CMake and the platform
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "ndk;28.2.13676358" "cmake;3.22.1" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+          printf 'sdk.dir=%s\n' "$ANDROID_HOME" > bn/android/app/local.properties
+
+      - name: Packer files from the Banana Native release
+        run: |
+          . fork/upstream.env
+          mkdir -p dl stage/lib stage/python
+          for attempt in 1 2 3 4 5; do
+            curl -sSfL --retry 3 -o dl/bn.apk "$BN_APK_URL" && echo "$BN_APK_SHA256  dl/bn.apk" | sha256sum -c - && break
+            [ $attempt = 5 ] && exit 1
+            sleep 20
+          done
+          unzip -q -j -o dl/bn.apk 'lib/arm64-v8a/libpython3.14.so' 'lib/arm64-v8a/libnxpack.so' 'lib/arm64-v8a/libzbicdec.so' \
+            'lib/arm64-v8a/libcra.so' 'lib/arm64-v8a/libdmsh_xlate.so' 'lib/arm64-v8a/libSPIRV-Tools-shared.so' -d stage/lib
+          unzip -q -o dl/bn.apk 'assets/pack/python.zip' -d dl
+          unzip -q -o dl/assets/pack/python.zip -d stage/python
+          ls -la stage/lib; ls stage/python; test -f stage/python/lib/python3.14/os.py
+
+      - name: Build the APK
+        working-directory: bn/android/app
+        run: |
+          ver="0.1.${{ github.run_number }}"
+          echo "KN_VERSION=$ver" >> "$GITHUB_ENV"
+          ./gradlew --console=plain apk \
+            -PnxGames=$NX_GAMES -PnxApp=kart -PnxPlay=false -PnxLive=false -PnxLabel="Kart Native" \
+            -PnxVersion=$ver -PnxVersionCode=${{ github.run_number }} \
+            -PnxPackStage=$GITHUB_WORKSPACE/stage
+          ls -la out
+          cp out/nxnative-android-kart.apk "$GITHUB_WORKSPACE/kart-native-$ver.apk"
+          sha256sum "$GITHUB_WORKSPACE/kart-native-$ver.apk"
+
+      - name: Upload the APK
+        if: env.KN_PUBLISH == '1'
+        uses: actions/upload-artifact@v4
+        with:
+          name: kart-native-${{ env.KN_VERSION }}
+          path: kart-native-${{ env.KN_VERSION }}.apk
+
+      - name: Release
+        if: env.KN_PUBLISH == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          . fork/upstream.env
+          notes="Kart Native $KN_VERSION: Banana Native $BN_TAG with patches/ ($(git -C fork rev-parse --short HEAD)). Mario Kart World 1.8.0 only. Install over the previous build; never uninstall (that deletes saves)."
+          gh release create "v$KN_VERSION" "kart-native-$KN_VERSION.apk" --repo "${{ github.repository }}" --prerelease --title "Kart Native $KN_VERSION" --notes "$notes"
