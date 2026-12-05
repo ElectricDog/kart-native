@@ -1,6 +1,11 @@
 name: upstream-log
 # By hand: what Banana Native committed after the commit this fork is based on (upstream.env BN_COMMIT), for picking up fixes and speedups. Everything goes to the job log.
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      show:
+        description: commits to print in full (space separated); empty prints the log
+        default: ''
 permissions:
   contents: read
 jobs:
@@ -15,6 +20,7 @@ jobs:
           cd bn
           git fetch --tags --quiet origin
           head=origin/android
+          if [ -n "${{ inputs.show }}" ]; then for c in ${{ inputs.show }}; do echo "==== SHOW $c"; git show --stat --format='%H %ad %an%n%s%n%n%b' --date=short "$c"; git show --format= "$c"; done; exit 0; fi
           echo "base: $BN_TAG $BN_COMMIT; head: $(git rev-parse --short $head) $(git log -1 --date=short --format='%ad' $head)"
           echo "== shader chain versions (base -> head)"
           for f in dm/gfx/nvn/dmsh_chain.h dm/gfx/nvn/dmsh_chain_vk.h; do
