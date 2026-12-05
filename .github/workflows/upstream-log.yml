@@ -1,0 +1,29 @@
+name: upstream-log
+# By hand: what Banana Native committed after the commit this fork is based on (upstream.env BN_COMMIT), branch by branch, for picking up fixes and speedups.
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  log:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Upstream commits after the fork's base
+        run: |
+          . ./upstream.env
+          git clone --filter=blob:none --no-checkout "$BN_REPO" bn
+          cd bn
+          git fetch --tags --quiet origin
+          echo "base: $BN_TAG $BN_COMMIT"
+          echo "== tags (newest first)"; git tag --sort=-creatordate | head -15
+          for b in $(git branch -r | grep -v HEAD); do
+            n=$(git rev-list --count "$BN_COMMIT..$b" 2>/dev/null || echo "?")
+            echo "== $b: $n commits after the base"
+            git log --date=short --format='%ad %h %s' "$BN_COMMIT..$b" 2>/dev/null | head -150
+          done
+          mkdir -p ../out
+          for b in $(git branch -r | grep -v HEAD); do f=../out/$(echo "$b" | tr '/' '_').txt; git log --date=iso --stat "$BN_COMMIT..$b" > "$f" 2>/dev/null || true; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: upstream-log
+          path: out/
