@@ -54,10 +54,10 @@ index c4bb932..1311843 100644
          if (o.containsKey("forgejo")) l.add(UpdateCheck.forgejo(o.get("forgejo")));
          if (o.containsKey("url")) {
 diff --git a/dm/games/0400C3F00006E000/README.md b/dm/games/0400C3F00006E000/README.md
-index 14a48f2..f9a9992 100644
+index 14a48f2..b070021 100644
 --- a/dm/games/0400C3F00006E000/README.md
 +++ b/dm/games/0400C3F00006E000/README.md
-@@ -225,6 +225,35 @@ Current (2026-11-13, branch `mkw-wide`). Game settings > Aspect ratio lists 21:9
+@@ -225,6 +225,36 @@ Current (2026-11-13, branch `mkw-wide`). Game settings > Aspect ratio lists 21:9
  - **Not done:** the HUD of a split screen is not moved to its half of the picture (mkw-recomp does); no movie detection (a movie pane that covers the canvas keeps the whole picture, so a 16:9 movie would be stretched to a wider or narrower picture); content a 2D layout draws outside its 16:9 canvas (the character grid's off-canvas rows) shows in a narrower picture, as in Ocarina of Time; the picture is read at the start only.
  - Pack: the rewrite has five more gates, so the pack needs Prepare again before this ships.
  
@@ -85,6 +85,7 @@ index 14a48f2..f9a9992 100644
 +- **GPU frame with both on (0.1.13, `DM_VK_GPUPROF_AUTO`, 182 race frames at a median of 1,400 draws):** 12.6 ms mean, p50 / p90 / max 12.9 / 14.9 / 18.0: passes 10.5 (100; the scene passes 5.6, shadows 1.2, the full-screen two-target pass 0.75), dispatches 1.9, barriers 0.05. No skipped-draws notice with `DM_VK_MESH_LITE`.
 +- **A Grand Prix is heavier, and Hold 60 did not help (0.1.13, 2026-12-05, same setup with Hold 60 on, 10 minutes, 103 race windows):** 1,900 draws a frame at the median (24 racers) against 1,400 in the runs above; 48.5 fps median (55.4 at 1,000-1,400 draws, 52.8 at 1,400-1,700, 48.7 at 1,700-2,100, 41.2 above), GPU busy p50 16.8 ms at 1,700-2,100 draws, no thermal limit (680 MHz throughout). So the clean 60 above holds for lighter races only; open: the same cup with Hold 60 off.
 +- **Low-memory kill in that Grand Prix (after the third course, 609 s):** images 30 MiB → 1.9 GB (first race) → 3.0 GB (4,755 images) under a measured cache limit of 7.3-8.0 GB, Vulkan memory 4.1 GB, RSS 5.8 GB with swap 13 → 498 MiB over the last 4 minutes; `MemAvailable` 9.1 GB of 15.3 at the start. Since 0.1.14 `low_ram_img_cache_max_mb 2560` with Game settings > Limit texture memory (`DM_VK_LOW_RAM=1`, recommended on); open: whether a course needs more than the ceiling (re-uploads).
++- **The ceiling's prunes froze the game (0.1.14, the same cup with Hold 60 off, 864 s, no kill):** images held at 2.4-2.55 GB by 23 prunes of 700-1,400 images each (160 MiB, some unused for only 680 frames: a course's set is near the ceiling), and each prune was one frame of 0.5-1.4 s: `redirty_ids` walks the whole texture registry once per evicted image. Fixed in 0.1.15 with D2N's ae9931b (one registry pass a prune, `DM_VK_PRUNE_BATCH`); open: measured, and five more frames of 0.7-1.3 s in that run where the game thread waited with no new image, pipeline or upload. Races: 50.7 fps median at 1,745 draws (58.3 at 1,000-1,400, 51.6 at 1,400-1,700, 50.0 at 1,700-2,100, 44.3 above); GPU over 16.7 ms in 6,510 of 6,951 late frames.
 +- **From Peanuts Native (igawa6):** Turnip v27.0.0-R3 (Mesa git-c5ef4bdfab) is marked bad on Adreno 7xx: on an AYN Thor it striped the picture; 27.0.0-R2 (git-2648b2059f, the Mesa of Turnip Gen8 V39) was clean (f5e374ef). So D2N's recommended driver is not one for the Thor.
 +- **Mesh look-ahead past render target changes (`DM_VK_MESH_EMU_RT=1`, off; measured slower, not offered in Game settings):** the mesh look-ahead stopped at every SET_RT, and with `DM_VK_PASS_KEEP` a mesh draw after one found no entry and was counted as a split. With the switch the look-ahead goes on past one of the same targets for draws whose task and mesh shaders write no memory and sample none of the pass's targets (such a SET_RT is where NVN games expect the pass's depth writes to be seen by texture reads, as the draw path's depth sampling rule takes it), and past one of other targets for draws that sample no texture (`vka_exec.c` `memu_rt_cross`). Thor Max, Kart Native 0.1.6, T30, Hold 60 fps, two races (2026-12-04): per frame 4 batches instead of 13, 1 split instead of 11, 14 compute barriers instead of 40, 161 full barriers instead of 171, about 106 target changes crossed; but still 112 render passes a frame (most of the 11 "splits" were passes that ended at that draw anyway, over other targets), the same GPU time (`DM_VK_GPUPROF`: 14.9 ms median, 17.9 p90, against 14.8 / 17.9), and slower: 53.2 fps at 1,450 draws against 55.5 (three 0.1.5 races agreed within 0.2), with frames over 30 ms 141 instead of 31 and the replay thread blocked over 10 ms in 134 long frames instead of 17 (open: on what; not a command buffer slot, the encoder or a new arena). No picture problem was reported.
 +- **Per-dispatch GPU time:** `DM_VK_GPUPROF_DISP=1` with `DM_VK_GPUPROF` ends every dispatch of the timed frame in a full barrier, so the `by compute shader` line times each shader. Thor Max, 0.1.6, 140 race frames (2026-12-04): about 100 dispatches a frame, 2.5 ms in all with the extra barriers. The costliest: `884e450372cf9ea3` (`DrivePassShaderDefault.sharcb#BAHS@0x98590`, workgroups 4x4x4, 2,304 bytes of shared memory) 0.58 ms a frame in one dispatch of 66 workgroups; `2a89b6d4df731b8d` (`#BAHS@0xaca28`, 64 threads, 49,152 bytes of shared memory: over the Adreno 740's 32 KiB, so in the shared memory spill buffer) 0.26 ms in 6.5 one-workgroup dispatches; then `8f3581eb40d8ce71`, `faf9f53026b7cc43` and `700fc07fb0982e08` (2,560 workgroups each) 0.06-0.09 ms each. Open: why `884e450372cf9ea3` costs 0.58 ms (its translated code, in the pack).
@@ -226,10 +227,18 @@ index d328f40..90731ff 100644
 +    return lsfg_pacer_plan_paced(p, capacity, multiplier, target_rate, now, 0.0f);
 +}
 diff --git a/dm/gfx/vk_android/vka.h b/dm/gfx/vk_android/vka.h
-index e64b279..3e469dd 100644
+index e64b279..f0c4992 100644
 --- a/dm/gfx/vk_android/vka.h
 +++ b/dm/gfx/vk_android/vka.h
-@@ -408,6 +408,9 @@ VkDescriptorSetLayout vka_bindless_layout(void);
+@@ -313,6 +313,7 @@ typedef struct vka_img {
+     int is_video;
+     uint64_t last_frame;
+     uint64_t wr_frame, wr_prev;   // the frame of its last GPU write, and the frame of the write before that frame (vka_img_written): vka_draw.c pass_redrawn
++    uint8_t prune_cand;      // a candidate of the prune in progress (vka_tex_prune_locked: its texture IDs found in one pass over the registry)
+     uint64_t pool_frame;     // the last prune that found a live texture pool slot naming it (vka_tex_prune_locked): shaders may read it through the pool, so it is in use
+     uint64_t last_fence;
+     int no_storage;          // remaking it with storage use was refused (img_storage_upgrade): not tried again
+@@ -408,6 +409,9 @@ VkDescriptorSetLayout vka_bindless_layout(void);
  void vka_barrier_at(VkCommandBuffer cb, const char *file, int line);   // a full memory barrier (the replay orders every transfer op after the previous one)
  void vka_xp_ts(VkCommandBuffer cb, int site);   // DM_VK_XP_TS experiment (vka_tex.c)
  #define vka_barrier(cb) vka_barrier_at(cb, __FILE_NAME__, __LINE__)   // the site names the step that ends there in DM_VK_GPUPROF's report (vka_gprof.c)
@@ -239,7 +248,7 @@ index e64b279..3e469dd 100644
  // The barrier a dispatch leaves pending (vka_draw.c vka_dispatch, "Dispatch order"): NVN orders one dispatch against the next only through the game's own barriers, so the
  // replay records the barrier after a dispatch only before other GPU work in the same command buffer (vka_disp_settle). Any full barrier recorded into it meanwhile settles it
  extern _Atomic(VkCommandBuffer) vka_disp_pend;
-@@ -465,6 +468,10 @@ void vka_tex_id_peek(int id, char *b, size_t n);   // the same with its storage
+@@ -465,6 +469,10 @@ void vka_tex_id_peek(int id, char *b, size_t n);   // the same with its storage
  void vka_tex_feedback(vka_img *const *ims, const uint32_t *levels, int n);   // the open pass's attachments and their levels (n 0: none), for vka_tex_id_view
  int vka_tex_id_in_pass(int id);   // texture ID id's image is an attachment of the open pass (1 = colour, 2 = depth / stencil, 0 = neither)
  int vka_tex_id_in_pass_rec(int id, uint8_t dim);
@@ -250,7 +259,7 @@ index e64b279..3e469dd 100644
  int vka_tex_id_ds_planes(int id);   // vka_tex.c: the plane (vka_dsplanes.h) a texture ID of a depth / stencil image reads
  int vka_tex_id_target(int id);                      // the NVN target texture ID id stands for (its view's), -1 = not registered
  int vka_tex_id_can_cube(int id);                    // 1 when texture ID id's image (or registration) can form a Vulkan cube / cube-array view
-@@ -569,6 +576,8 @@ VkPipeline vka_gfx_pipeline(vka_shader *const sh[VKA_NSTAGE], const vka_layout *
+@@ -569,6 +577,8 @@ VkPipeline vka_gfx_pipeline(vka_shader *const sh[VKA_NSTAGE], const vka_layout *
  extern _Thread_local int vka_pso_wait;   // after vka_gfx_pipeline / vka_cs_pipeline_frame returned NULL: 1 when the pipeline is still being made in the background (the draw waits, no failure), 0 when it was refused
  VkPipeline vka_cs_pipeline(vka_shader *cs, const vka_layout *lay);
  VkPipeline vka_cs_pipeline_frame(vka_shader *cs, const vka_layout *lay);   // a dispatch's: VK_NULL_HANDLE while the asynchronous threads make it (DM_VK_CS_ASYNC), the dispatch then skipped
@@ -259,7 +268,7 @@ index e64b279..3e469dd 100644
  VkPipeline vka_cs_pipeline_img(vka_shader *cs, const vka_layout *lay, uint64_t umask, uint64_t smask);   // with vka_shader_img_module's module; VK_NULL_HANDLE = none (then the base one)
  void vka_pso_save(int force);         // the VkPipelineCache and the prewarm list to the app's files (DM_TEMP): due DM_VK_PCACHE_SAVE_S after the last save, on the saver thread; force 1 = now, on the caller's; 2 = after a slow pipeline (due DM_VK_PCACHE_SAVE_SLOW_S)
  void vka_pso_waits(uint64_t *save_ns, uint64_t *pw_wait_ns);   // cumulative: time saving the cache (saver thread), the frame path's waits for a prewarm thread making the same pipeline
-@@ -703,6 +712,6 @@ void vka_fps_fg(int state, int mult);
+@@ -703,6 +713,6 @@ void vka_fps_fg(int state, int mult);
  // to present before it (gen, at most VKA_FG_MAX, the present takes its own references), how long each image of this frame should stay (hold, seconds; 0 = the game's period)
  // and the output period for the window's frame rate (0 = frame generation off). Present thread only
  enum { VKA_FG_MAX = 3 };
@@ -268,7 +277,7 @@ index e64b279..3e469dd 100644
  void vka_present_picture_size(int cw, int ch, int *pw, int *ph);   // vka_present.c: the size in swapchain pixels a crop is shown at, 0 x 0 without a swapchain (present thread)
  uint64_t vka_refresh_ns(void);   // vka_present.c: the panel's refresh period in ns from display timing, 0 when not known (present thread)
 diff --git a/dm/gfx/vk_android/vka_ctl.c b/dm/gfx/vk_android/vka_ctl.c
-index 5ddf910..e099002 100644
+index 5ddf910..dd8adf0 100644
 --- a/dm/gfx/vk_android/vka_ctl.c
 +++ b/dm/gfx/vk_android/vka_ctl.c
 @@ -64,12 +64,12 @@ double vka_env_slow(vka_envc *c, const char *key, double def) {
@@ -283,7 +292,7 @@ index 5ddf910..e099002 100644
 +                                     "DM_VK_CHUNK", "DM_VK_PASS_CLEARS", "DM_VK_PASS_KEEP", "DM_VK_DYN_FILTER", "DM_VK_PROF", "DM_VK_ROWS", "DM_VK_SYNCLOG", "DM_VK_UBWC", "DM_VK_IMG_UPGRADE", "DM_VK_DONE_LAST", "DM_VK_AFF_REPLAY", "DM_VK_AFF_ALL", "DM_VK_AFF_ENC",
                                       "DM_VK_NANSCAN_DUMP", "DM_VK_TEX_STATS", "DM_VK_TEX_STATS_LINES", "DM_VK_TEX_STATS_DRAWS", "DM_VK_TEX_STATS_TABLE", "DM_VK_RT_LOG", "DM_VK_RT_LOG_LINES", "DM_VK_VB_FILTER", "DM_VK_ENC_BATCH", "DM_VK_ENC_SPIN", "DM_VK_BAR_KEEP", "DM_VK_DRV_MEMO", "DM_VK_PUSH_DELTA", "DM_VK_UPLOAD_MT", "DM_VK_UPLOAD_MT_MIN",
 -                                     "DM_LSFG", "DM_LSFG_MULT", "DM_LSFG_TARGET", "DM_LSFG_FLOW", "DM_VK_DISPATCH_ORDER",
-+                                     "DM_LSFG", "DM_LSFG_MULT", "DM_LSFG_TARGET", "DM_LSFG_FLOW", "DM_VK_DISPATCH_ORDER", "DM_VK_ORDERED", "DM_VK_ORDERED_MAX", "DM_VK_GPUPROF_AUTO", "DM_VK_MESH_EMU_RT", "DM_VK_MESH_EMU_RT_OTHER", "DM_VK_GPUPROF_DISP", "DM_VK_DESC_MEMO", "DM_VK_BAR_SCOPED",
++                                     "DM_LSFG", "DM_LSFG_MULT", "DM_LSFG_TARGET", "DM_LSFG_FLOW", "DM_VK_DISPATCH_ORDER", "DM_VK_ORDERED", "DM_VK_ORDERED_MAX", "DM_VK_PRUNE_BATCH", "DM_VK_GPUPROF_AUTO", "DM_VK_MESH_EMU_RT", "DM_VK_MESH_EMU_RT_OTHER", "DM_VK_GPUPROF_DISP", "DM_VK_DESC_MEMO", "DM_VK_BAR_SCOPED",
                                       "DM_VK_NDSR", "DM_VK_NDSR_SHARP", "DM_VK_NDSR_INPUT", "DM_VK_PRESENT_NEAREST", "DM_VK_PRESENT_SCALE", NULL};   // (the Upscaler: the in-game panel sends the first, second and fourth; Screen scaling the last)
  static int in(const char *const *t, const char *k) { for (; *t; t++) if (!strcmp(*t, k)) return 1; return 0; }
  
@@ -1228,7 +1237,7 @@ index 0d9a646..f257c46 100644
      __atomic_store_n(&g->p, p, __ATOMIC_RELEASE); __atomic_store_n(&g->busy, 0, __ATOMIC_RELEASE); pthread_cond_broadcast(&g_busy_cv);
      pthread_mutex_unlock(&g_mu);
 diff --git a/dm/gfx/vk_android/vka_tex.c b/dm/gfx/vk_android/vka_tex.c
-index 9e91d8e..0b9a655 100644
+index 9e91d8e..36901b8 100644
 --- a/dm/gfx/vk_android/vka_tex.c
 +++ b/dm/gfx/vk_android/vka_tex.c
 @@ -163,6 +163,25 @@ void vka_barrier_at(VkCommandBuffer cb, const char *file, int line) {
@@ -1257,7 +1266,62 @@ index 9e91d8e..0b9a655 100644
  void vka_img_barrier(VkCommandBuffer cb, VkImage img, VkImageAspectFlags aspect, VkImageLayout from, VkImageLayout to) {
      VkImageMemoryBarrier b = {VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, .srcAccessMask = VK_ACCESS_MEMORY_WRITE_BIT, .dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT,
          .oldLayout = from, .newLayout = to, .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, .image = img,
-@@ -3055,6 +3074,23 @@ int vka_tex_id_in_pass(int id) {
+@@ -1800,6 +1819,7 @@ static void img_limit_update(uint64_t cur_frame) {   // caller holds g_tmu
+     }
+     img_diag(&in, lim, imgs, &cfg, pressed);
+ }
++static int ptr_cmp(const void *a, const void *b) { uintptr_t x = (uintptr_t)*(void *const *)a, y = (uintptr_t)*(void *const *)b; return x < y ? -1 : x > y; }
+ typedef struct { vka_img *im; uint64_t last; int gpu; } prune_ent;
+ static int prune_cmp(const void *a, const void *b) { const prune_ent *x = a, *y = b; return vktl_order(x->gpu, x->last, y->gpu, y->last); }
+ static void vka_tex_prune_locked(void) {
+@@ -1858,6 +1878,24 @@ static void vka_tex_prune_locked(void) {
+     // in the working set either (that exclusion ran above), and the working set is what this guard protects. The prerequisite is vktl_sub's: a lone image is the whole cache
+     uint64_t last_age = 0;
+     int cut = 0;
++    // The texture IDs of the evicted images are written again (redirty_ids), but one pass over the whole registry per image (Mario Kart World: ~1,000 images a prune, a
++    // registry of tens of thousands of IDs) took 0.25 ms an image, a 150-300 ms frame each prune (Retroid Pocket 5: 15-19 fps every ~20 s). Now one pass before the loop
++    // finds the IDs of every candidate, and after it those whose image went are written again: the same IDs, the same submission (DM_VK_PRUNE_BATCH=0: the old way)
++    int batch = VKA_ENV("DM_VK_PRUNE_BATCH", 1) != 0 && nc > 1;
++    typedef struct { int id; vka_img *im; } prune_id;
++    static prune_id *pid; static int pidcap; int npid = 0;
++    static vka_img **gone; static int gonecap; int ngone = 0;
++    if (batch) {
++        for (int k = 0; k < nc; k++) c[k].im->prune_cand = 1;
++        for (int id = 1; id < g_ntreg; id++) {
++            if (!g_treg[id].t.serial) continue;
++            smap_ent *e = map_get(g_treg[id].t.serial);
++            if (!e || !e->im || !e->im->prune_cand) continue;
++            if (npid == pidcap) { pidcap = pidcap ? pidcap * 2 : 1024; pid = realloc(pid, (size_t)pidcap * sizeof *pid); }
++            pid[npid++] = (prune_id){id, e->im};
++        }
++        if (gonecap < nc) { gonecap = nc + 256; gone = realloc(gone, (size_t)gonecap * sizeof *gone); }
++    }
+     for (int k = 0; k < nc && total_bytes > target; k++) {
+         if (budget_ns && vktl_budget_spent(budget_ns, k, prune_ns + (now_ns() - t_prune))) { cut = 1; break; }
+         if (vktl_guard_ws(&cfg, pinned, total_bytes, (uint64_t)c[k].im->bytes, g_img_ws)) continue;
+@@ -1867,10 +1905,20 @@ static void vka_tex_prune_locked(void) {
+             if (atomic_fetch_add(&ng, 1) < 8) VRED("image cache: GPU-written image serial %llu %ux%u format %#x evicted under memory pressure: it is made again empty when the game uses it",
+                                                    (unsigned long long)c[k].im->serial, c[k].im->w, c[k].im->h, c[k].im->d.format);
+         }
+-        img_evict_locked(c[k].im);
++        if (batch) { vka_img *im = c[k].im; im->prune_cand = 0; gone[ngone++] = im; map_del_im(im); im->refs = 1; unref_locked(im); }
++        else img_evict_locked(c[k].im);
+         uint64_t after = g_img_bytes + vka_imem_zbytes(), b = before > after ? before - after : 0;
+         pruned++; bytes_freed += b; total_bytes = after; last_age = cur_frame - c[k].last;   // (skipped candidates break the array's order: not c[pruned - 1])
+     }
++    if (batch) {   // (the evicted images are compared by address only: their memory may already be queued for destruction)
++        qsort(gone, (size_t)ngone, sizeof *gone, ptr_cmp);
++        for (int i = 0; i < npid; i++)
++            if (ngone && bsearch(&pid[i].im, gone, (size_t)ngone, sizeof *gone, ptr_cmp)) dirty(&g_tdirty, &g_ntd, &g_tdcap, &g_tdflag, 1 << 20, pid[i].id);
++        for (int k = 0; k < nc; k++) {
++            vka_img *im = c[k].im;
++            if (!(ngone && bsearch(&im, gone, (size_t)ngone, sizeof *gone, ptr_cmp))) im->prune_cand = 0;
++        }
++    }
+     if (budget_ns) { prune_ns += now_ns() - t_prune; g_prune_more = cut; }
+     g_img_evict_n += (uint64_t)pruned; g_img_evict_b += bytes_freed;
+     if (pruned) {
+@@ -3055,6 +3103,23 @@ int vka_tex_id_in_pass(int id) {
      pthread_mutex_unlock(&g_tmu);
      return r;
  }
@@ -1281,7 +1345,7 @@ index 9e91d8e..0b9a655 100644
  // The plane a texture ID of a depth / stencil image reads, as view_of picks its view's aspect: VKDS_STENCIL for a stencil-mode texture or view or an image without depth,
  // else VKDS_DEPTH; VKDS_BOTH when not known (vka_draw.c's pass feedback rule, vka_dsplanes.h)
  int vka_tex_id_ds_planes(int id) {
-@@ -3102,6 +3138,41 @@ int vka_tex_id_pending_rec(int id, uint8_t dim) {   // 0 at once when the memo h
+@@ -3102,6 +3167,41 @@ int vka_tex_id_pending_rec(int id, uint8_t dim) {   // 0 at once when the memo h
      if (id > 0 && id < (1 << 20) && VKA_ENV("DM_VK_TEX_MEMO", 1) && vm_hit(vm_slot(id, dim), id, dim)) return 0;
      return vka_tex_id_pending(id);
  }
@@ -1744,7 +1808,7 @@ index 0000000..9659441
 +    return 0;
 +}
 diff --git a/docs/advanced_settings.tsv b/docs/advanced_settings.tsv
-index 6b7a570..05717ca 100644
+index 6b7a570..66db688 100644
 --- a/docs/advanced_settings.tsv
 +++ b/docs/advanced_settings.tsv
 @@ -148,6 +148,7 @@ DM_LSFG_DLL	developer	Diagnostics			text			both
@@ -1807,7 +1871,15 @@ index 6b7a570..05717ca 100644
  DM_VK_OVERLAY	developer	Graphics			text			both							
  DM_VK_PACE_LOG	developer	Diagnostics			text			both							
  DM_VK_PACE_PROF	developer	Diagnostics			text			both							
-@@ -812,6 +825,8 @@ DM_VK_TL_POLL	developer	Diagnostics			text			both
+@@ -728,6 +741,7 @@ DM_VK_PREWARM_OVERLAP	developer	Graphics			text			both
+ DM_VK_PREWARM_SEED	developer	Graphics			text			both							
+ DM_VK_PREWARM_WHY	developer	Diagnostics			text			both							
+ DM_VK_PROF	developer	Diagnostics			text			both							
++DM_VK_PRUNE_BATCH	developer	Memory			text			both							
+ DM_VK_PRUNE_MS	developer	Graphics			text			both							
+ DM_VK_PSO_ASYNC	advanced	Performance	Background pipelines		toggle			game		Game settings > Background pipelines					
+ DM_VK_PSO_FAIR_MS	developer	Performance			text			both							
+@@ -812,6 +826,8 @@ DM_VK_TL_POLL	developer	Diagnostics			text			both
  DM_VK_TSCAL	developer	Diagnostics			text			both							
  DM_VK_TS_LOG	developer	Diagnostics			text			both							
  DM_VK_TS_TICK	developer	Graphics			text			both							
@@ -1865,7 +1937,7 @@ index 60e761f..85927fe 100644
  ## NVN objects
  
 diff --git a/docs/env_switches.tsv b/docs/env_switches.tsv
-index 3f4b098..44f1e51 100644
+index 3f4b098..a5b0bb3 100644
 --- a/docs/env_switches.tsv
 +++ b/docs/env_switches.tsv
 @@ -146,6 +146,7 @@ DM_LSFG_DLL	path	`=<file>` (Android, restart) the `Lossless.dll` frame generatio
@@ -1928,7 +2000,15 @@ index 3f4b098..44f1e51 100644
  DM_VK_OVERLAY	switch	`0` (Android, live, 1) the launcher's overlay (build tag, frame rate and its items) is shown by Android views over the game instead of being drawn by the present into the game's images (`vka_present.c` `ovl_draw`; the views made the app's window draw and the compositor blend a second changing layer, issue #34)
  DM_VK_PACE_LOG	diagnostic	`=<ms>` (Android, live, 5000) a `[vk] pace` line every that many ms: intervals, fps, GPU busy and span p50/p90, the replay's recording and its CPU time, draws, GPU clock floor, ADPF mode, window rate and panel refresh, thermal status and headroom, CPU clocks; `0` off; and a `[vk] pace cost` line: the recording split into draws, texture prepare, submission start, commit and other records, the replay and encoder threads' time on a core, waiting for one and their switches, the encoder's time by kind of call, the draw path by phase (`DM_VK_PACE_PROF`)
  DM_VK_PACE_PROF	diagnostic	`=<n>` (Android, live: the next submission, 16) with `DM_VK_PACE_LOG`, one draw in n is timed by phase for the `[vk] pace cost` line (ten counter reads in such a draw); `0` none (the line then has no draw path part); `DM_VK_PROF=1` times every draw
-@@ -810,6 +823,8 @@ DM_VK_TL_POLL	diagnostic	`1` (Android, live, off) the host's waits for the repla
+@@ -726,6 +739,7 @@ DM_VK_PREWARM_OVERLAP	switch	`1` (Android, restart, 0 on every driver) every bac
+ DM_VK_PREWARM_SEED	switch	`0` (Android, restart, 1) leaves the profile's seed list (`dm/games/<id>/vk_prewarm.bin`, compiled into the host) out of the prewarm list: a first start then makes ahead only what earlier runs on this device made
+ DM_VK_PREWARM_WHY	diagnostic	`=<n>` (Android, 64; `0` none): for the first n pipelines the frame path makes, a log line saying why the prewarm list did not have them (no record with their shaders, or the fields in which the nearest record differs)
+ DM_VK_PROF	diagnostic	`1` (Android, live: the next submission, off) times the draw recording path's steps (resolve, layout, pipeline, sets, vertex buffers, draw; set writes and pushes) per draw and adds them to the replay statistics line
++DM_VK_PRUNE_BATCH	switch	`0` (Android, live, default 1; from D2N ae9931b) a texture cache prune finds the texture IDs of its evicted images in one pass over the registry; `0` one pass per image, as before (Mario Kart World on an AYN Thor Max: 0.5-1.4 s frames at each prune of 700-1,400 images)
+ DM_VK_PRUNE_MS	switch	`=<ms>` (Android, live, default 0: all at once) the most replay-thread time one frame gives to texture cache evictions; a prune (from the limit down a sixteenth, about 900 images in Mario Kart World at a 2300 MiB limit) took 0.8-1.2 s in one frame on Turnip (Adreno 740), with a budget its evictions go on in the next frames until the target is reached (docs/reference/memory.md "A texture cache prune that holds one frame for a second")
+ DM_VK_PSO_ASYNC	switch	`=<n>` (Android, restart, 0; at most 4) threads that make the graphics pipelines the frame path misses (a cache-only try still runs on the frame path), their draws skipped until made, so a new pipeline costs no frame wait; `0` off: the frame waits for it. Mesh pipelines stay on the frame path; compute pipelines go to the same threads (`DM_VK_CS_ASYNC`). With GPL off (a driver that refuses libraries, as Qualcomm's on the Adreno 840) there is no cache-only try, so a pipeline the pipeline cache already holds is made in the background too and its draws skipped for a moment. The threads run at nice 10
+ DM_VK_PSO_FAIR_MS	switch	`=<ms>` (Android, restart, 2000; `0` never) with `DM_VK_PSO_ORDER` on: how long the oldest pipeline the asynchronous threads have queued waits before it takes turns with the cheapest, the turns sharing the compile time about equally (`vka_psogate.h` vkpg_take_oldest)
+@@ -810,6 +824,8 @@ DM_VK_TL_POLL	diagnostic	`1` (Android, live, off) the host's waits for the repla
  DM_VK_TSCAL	diagnostic	`=<n>` (Android, live, 0 = off) for the next n submissions, one `gpu clock:` line with the host's times beside the GPU's own (`vka_exec.c` `cal_log`): from the first part's submit, when each part was handed to the queue and when the submission's completion was processed (the time the game reads as a frame's GPU end); on the GPU's clock, when it began each part and how long it ran. The host span less the GPU span is time that is not GPU time: the wait before the GPU began plus the wait before the host saw its end; with `VK_KHR_calibrated_timestamps` (or the EXT form) the line tells the two apart
  DM_VK_TS_LOG	diagnostic	`=<n>` (Android, at start) logs the first n submissions that carry timestamp reports (`ts log` lines): the completion time, how many reports and the span between the first and the last, and for the first four and the last report its address, its time relative to the completion, its submission slot and (`completion`) whether it took the completion time because no segment query could be read; shows what a game that subtracts two reports reads
  DM_VK_TS_TICK	switch	`0` (Android, live until the measure is in, default 1) GPU times keep the driver's `timestampPeriod` when the timestamp tick measured against the host clock is more than 2 % off it (`vka_tstick.h`, `vka_exec.c` `tick_sample`: five windows of 2 s, each a submission's last timestamp against the host time its completion was processed). By default the measured tick is used from then on for the pace and `[longframe]` lines, the frame statistics, `DM_VK_GPUPROF` and the segment timestamps a game reads; the log says `GPU time: the driver reports … a timestamp tick, but …`

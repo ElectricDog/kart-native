@@ -1,3 +1,3 @@
 ## What's new
 
-- **Limit texture memory (on by default):** a Grand Prix closed with an out-of-memory message after the third course, because loaded textures kept growing from course to course (3 GB and rising). The game now keeps at most about 2.5 GB of textures and drops the oldest first. Game settings, takes effect at the next start.
+- **Fix for the freezes with Limit texture memory on:** each time the game dropped old textures to stay under the limit, one frame took 0.5-1.4 seconds (about 23 times in a 14-minute Grand Prix). Dropping them is now done in one pass. The fix comes from D2N, another Mario Kart World build on Banana Native.
