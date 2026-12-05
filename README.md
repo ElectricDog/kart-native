@@ -4,7 +4,7 @@ A fork of [Banana Native](https://git.eden-emu.dev/Wick3dPhant0m/BananaNative) t
 
 It installs as its own app beside Banana Native and does not replace it. Like Banana Native, it contains no game files, keys or firmware: you need your own dump of the game, made from your own console.
 
-Work in progress. Measured on a Thor Max with 0.1.5 (T30 driver, Hold 60 fps): races at about 56 fps median.
+Work in progress. Best measured setup on a Thor Max: Turnip T30, Phone 720p, cap 60, Hold 60 fps: races at about 56 fps median. 1080p is GPU-bound at about 43-45 fps on this chip.
 
 ## What it changes
 
@@ -12,7 +12,7 @@ Work in progress. Measured on a Thor Max with 0.1.5 (T30 driver, Hold 60 fps): r
 - **Thor Max defaults** (a player's own choice in Game settings still wins):
   - Game resolution **Phone 720p** (handheld scale 2): about a third more fps than 1080p in Banana Native's measurements.
   - **Turnip** instead of the Thor's Qualcomm driver, which crashes in this game.
-  - **30 fps cap**, which keeps the race at full speed (an AYN Thor 16 GB held a median 29.9 fps there on Turnip Gen8 V39).
+  - **Frame rate cap 60 with Hold 60 fps on**: about 56 fps median in races on the Thor, and a long frame plays slightly slower instead of the game dropping to 30.
 - **Ordered tree culling (experimental, off)**: Game settings > Ordered tree culling. Ported from nx2android's Mario Kart fork: it fixes trees that vanish for one frame now and then on Adreno.
 - **Automatic core placement**: the renderer's two busiest threads go to the Thor's fastest cores (no setting needed; up from about 36 to 56 fps in races).
 - **Mesh look-ahead past render target changes** (`DM_VK_MESH_EMU_RT=1`, testing only): fewer mesh batches, but measured about 2 fps slower on the Thor, so it is off and not in Game settings.
