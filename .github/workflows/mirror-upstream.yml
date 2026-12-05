@@ -1,0 +1,64 @@
+# Copies one Banana Native release's source into the `upstream` branch of this repo,
+# so the fork's patches can be written and reviewed against it.
+# Run it again (Actions > mirror-upstream > Run workflow) to move to another tag.
+name: mirror-upstream
+
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/mirror-upstream.yml, upstream.env]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Banana Native tag to mirror (empty = the one in upstream.env)
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mirror-upstream
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read the pinned tag
+        id: pin
+        run: |
+          . ./upstream.env
+          tag="${{ github.event.inputs.tag }}"
+          [ -n "$tag" ] || tag="$BN_TAG"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "repo=$BN_REPO" >> "$GITHUB_OUTPUT"
+
+      - name: Clone Banana Native at the tag
+        run: |
+          for attempt in 1 2 3; do
+            rm -rf bn
+            if git clone --depth 1 --branch "${{ steps.pin.outputs.tag }}" "${{ steps.pin.outputs.repo }}" bn; then break; fi
+            [ $attempt = 3 ] && exit 1
+            sleep 20
+          done
+          git -C bn log -1 --format='%H %ci %s'
+
+      - name: Make the upstream branch
+        run: |
+          cd bn
+          commit=$(git rev-parse HEAD)
+          # GitHub refuses files over 100 MB: leave any such file out and list it.
+          find . -path ./.git -prune -o -type f -size +95M -print | sed 's|^\./||' > ../too-big.txt
+          if [ -s ../too-big.txt ]; then echo "Left out (over 95 MB):"; cat ../too-big.txt; xargs -a ../too-big.txt rm -f; fi
+          rm -rf .git
+          git init -q -b upstream
+          git config user.name "kart-native mirror"
+          git config user.email "actions@users.noreply.github.com"
+          printf 'repo = %s\ntag = %s\ncommit = %s\n' "${{ steps.pin.outputs.repo }}" "${{ steps.pin.outputs.tag }}" "$commit" > UPSTREAM.txt
+          [ -s ../too-big.txt ] && { echo "left_out:"; cat ../too-big.txt; } >> UPSTREAM.txt || true
+          git add -A
+          git commit -q -m "Banana Native ${{ steps.pin.outputs.tag }} ($commit)"
+          git push --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:refs/heads/upstream
