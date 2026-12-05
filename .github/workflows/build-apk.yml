@@ -133,6 +133,8 @@ jobs:
         run: |
           . fork/upstream.env
           notes="Kart Native $KN_VERSION: Banana Native $BN_TAG with patches/ ($(git -C fork rev-parse --short HEAD)). Mario Kart World 1.8.0 only. From 0.1.5 on: Settings › Updates › Check for updates installs new builds over this one. Never uninstall (that deletes saves)."
+          # release-notes.md (what changed in this build) goes first: the app's update page shows it
+          if [ -s fork/release-notes.md ]; then notes="$(cat fork/release-notes.md)"$'\n\n'"$notes"; fi
           # v0.1.2 was signed with the runner's own debug key: keep it out of the way (a draft, not deleted)
           gh release edit v0.1.2 --repo "${{ github.repository }}" --draft --title "Kart Native 0.1.2 (wrong signing key: do not install)" 2>/dev/null || true
           gh release create "v$KN_VERSION" "kart-native-$KN_VERSION.apk" --repo "${{ github.repository }}" --prerelease --title "Kart Native $KN_VERSION" --notes "$notes"

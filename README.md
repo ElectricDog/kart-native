@@ -4,7 +4,7 @@ A fork of [Banana Native](https://git.eden-emu.dev/Wick3dPhant0m/BananaNative) t
 
 It installs as its own app beside Banana Native and does not replace it. Like Banana Native, it contains no game files, keys or firmware: you need your own dump of the game, made from your own console.
 
-Work in progress: nothing here is tested on a Thor yet.
+Work in progress. Measured on a Thor Max with 0.1.5 (T30 driver, Hold 60 fps): races at about 56 fps median.
 
 ## What it changes
 
@@ -14,6 +14,10 @@ Work in progress: nothing here is tested on a Thor yet.
   - **Turnip** instead of the Thor's Qualcomm driver, which crashes in this game.
   - **30 fps cap**, which keeps the race at full speed (an AYN Thor 16 GB held a median 29.9 fps there on Turnip Gen8 V39).
 - **Ordered tree culling (experimental, off)**: Game settings > Ordered tree culling. Ported from nx2android's Mario Kart fork: it fixes trees that vanish for one frame now and then on Adreno.
+- **Automatic core placement**: the renderer's two busiest threads go to the Thor's fastest cores (no setting needed; up from about 36 to 56 fps in races).
+- **Fewer pass splits (experimental, off)**: Game settings > Fewer pass splits. The game re-sets the same render targets mid-scene; the mesh emulation stopped there and broke the 3D scene into about 11 extra passes a frame. This prepares that geometry in fewer, larger batches instead.
+- **Per-dispatch GPU timing** for testing: `DM_VK_GPUPROF_DISP=1` with `DM_VK_GPUPROF=50` times each compute shader separately.
+- **In-app updates**: Settings > Updates > Check for updates installs new builds from this repository's releases.
 
 Details and sources: the "Kart Native on the AYN Thor Max" section the patch adds to `dm/games/0400C3F00006E000/README.md`.
 
