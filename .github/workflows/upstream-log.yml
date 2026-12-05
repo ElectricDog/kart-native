@@ -1,5 +1,5 @@
 name: upstream-log
-# By hand: what Banana Native committed after the commit this fork is based on (upstream.env BN_COMMIT), branch by branch, for picking up fixes and speedups.
+# By hand: what Banana Native committed after the commit this fork is based on (upstream.env BN_COMMIT), for picking up fixes and speedups. Everything goes to the job log.
 on: workflow_dispatch
 permissions:
   contents: read
@@ -14,16 +14,19 @@ jobs:
           git clone --filter=blob:none --no-checkout "$BN_REPO" bn
           cd bn
           git fetch --tags --quiet origin
-          echo "base: $BN_TAG $BN_COMMIT"
-          echo "== tags (newest first)"; git tag --sort=-creatordate | head -15
-          for b in $(git branch -r | grep -v HEAD); do
-            n=$(git rev-list --count "$BN_COMMIT..$b" 2>/dev/null || echo "?")
-            echo "== $b: $n commits after the base"
-            git log --date=short --format='%ad %h %s' "$BN_COMMIT..$b" 2>/dev/null | head -150
+          head=origin/android
+          echo "base: $BN_TAG $BN_COMMIT; head: $(git rev-parse --short $head) $(git log -1 --date=short --format='%ad' $head)"
+          echo "== shader chain versions (base -> head)"
+          for f in dm/gfx/nvn/dmsh_chain.h dm/gfx/nvn/dmsh_chain_vk.h; do
+            echo "$f base: $(git show $BN_COMMIT:$f | grep -E '#define DMSH_(VK_)?(CHAIN|ABI) ' | tr '\n' ' ')"
+            echo "$f head: $(git show $head:$f | grep -E '#define DMSH_(VK_)?(CHAIN|ABI) ' | tr '\n' ' ')"
           done
-          mkdir -p ../out
-          for b in $(git branch -r | grep -v HEAD); do f=../out/$(echo "$b" | tr '/' '_').txt; git log --date=iso --stat "$BN_COMMIT..$b" > "$f" 2>/dev/null || true; done
-      - uses: actions/upload-artifact@v4
-        with:
-          name: upstream-log
-          path: out/
+          sec() { echo "== $1"; shift; git log --no-merges --date=short --format='%ad %h %s' "$BN_COMMIT..$head" -- "$@"; }
+          sec "Vulkan replay (dm/gfx/vk_android)" dm/gfx/vk_android
+          sec "Mario Kart World profile" dm/games/0400C3F00006E000
+          sec "shader translator and chain" dm/third_party/ryujinx dm/gfx/tools dm/gfx/nvn/dmsh_chain.h dm/gfx/nvn/dmsh_chain_vk.h
+          sec "frame pacing and host timing" dm/host/hle_fpslock.c dm/host/hle_nvn.c dm/gfx/vk_android/vka_present.c dm/gfx/vk_android/vka_worker.c
+          echo "== every commit (no merges)"
+          git log --no-merges --date=short --format='%ad %h %s' "$BN_COMMIT..$head"
+          echo "== diff stat"
+          git diff --stat "$BN_COMMIT" "$head" | tail -3
