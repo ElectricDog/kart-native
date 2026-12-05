@@ -22,6 +22,7 @@ Work in progress. On a Thor Max with Turnip Gen8 V39 at Phone 720p, cap 60, the 
 - **Lighter GPU barriers (experimental, off):** Game settings > Lighter GPU barriers, ported from Banana Native.
 - **Frame generation fixes from Banana Native (0.1.10):** generated frames keep the game's colours (this game's picture is sRGB, so they came out darker), no black bands on Turnip, and steadier pacing. With Frame rate cap 30 the game still runs at full speed, so cap 30 plus Frame generation x2 shows 60 even frames.
 - **Skip water and tyre-trail effects (off)**: Game settings. Skips the game's mesh-shader effects (some water surfaces, water effects, tyre trails), an idea from D2N, where it cut GPU time about 14% on a Retroid Pocket 5. Next start.
+- **Limit texture memory (on)**: Game settings. Keeps at most about 2.5 GB of textures loaded, so a long session (a Grand Prix ran the Thor out of memory after 10 minutes) stays within the device's memory. Next start.
 - **Per-dispatch GPU timing** for testing: `DM_VK_GPUPROF_DISP=1` with `DM_VK_GPUPROF=50` times each compute shader separately (the costliest in races: `884e450372cf9ea3`, 0.58 ms a frame).
 - **In-app updates**: Settings > Updates > Check for updates installs new builds from this repository's releases.
 

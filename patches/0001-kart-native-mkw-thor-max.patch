@@ -54,10 +54,10 @@ index c4bb932..1311843 100644
          if (o.containsKey("forgejo")) l.add(UpdateCheck.forgejo(o.get("forgejo")));
          if (o.containsKey("url")) {
 diff --git a/dm/games/0400C3F00006E000/README.md b/dm/games/0400C3F00006E000/README.md
-index 14a48f2..62115bc 100644
+index 14a48f2..f9a9992 100644
 --- a/dm/games/0400C3F00006E000/README.md
 +++ b/dm/games/0400C3F00006E000/README.md
-@@ -225,6 +225,32 @@ Current (2026-11-13, branch `mkw-wide`). Game settings > Aspect ratio lists 21:9
+@@ -225,6 +225,35 @@ Current (2026-11-13, branch `mkw-wide`). Game settings > Aspect ratio lists 21:9
  - **Not done:** the HUD of a split screen is not moved to its half of the picture (mkw-recomp does); no movie detection (a movie pane that covers the canvas keeps the whole picture, so a 16:9 movie would be stretched to a wider or narrower picture); content a 2D layout draws outside its 16:9 canvas (the character grid's off-canvas rows) shows in a narrower picture, as in Ocarina of Time; the picture is read at the start only.
  - Pack: the rewrite has five more gates, so the pack needs Prepare again before this ships.
  
@@ -82,6 +82,9 @@ index 14a48f2..62115bc 100644
 +- **From D2N (Mario Kart World on Banana Native, Dmr77680, 2026-11-30 to 12-04, on a Retroid Pocket 5):** a 30 fps cap by default with frame generation for 60 on the screen, as here; the game's mesh draws skipped (`DM_VK_MESH_EMU=0`: water surfaces, fluid, tyre trails and shading-rate writes, about 85 draws and 11 render pass splits a frame): GPU 27.5 ms a frame against 32 (d41172b), here Game settings > Skip water and tyre-trail effects (`DM_VK_MESH_LITE`, 0.1.11, open: measured on the Thor). Measured there without a gain: the game's own size table below 1280x720 (1024x576: draw and geometry bound), half the light rig limits; the LOD ratio and foliage limit of `GamePerformanceConfig` are not read at run time in 1.8.0.
 +- **Slow frames, taken apart (0.1.9 V39 run, 614 late race frames, 2026-12-05):** 579 with the GPU over 16.7 ms (p50 29.5 ms busy over a 29.8 ms span, so two frames' work back to back: the GPU never idles there), 8 with only the recording over it, 27 neither; the game thread waits 18.4 ms (p50) in them. With Hold 60 on the same setup's mean was 56 fps: the mean GPU frame in races is about 18 ms against 16.7, so a clean 60 needs about 15 % off the GPU frame, not a deeper queue. Per frame (T30 profile): main scene pass 3.3-3.7 ms (290-380 draws), a pass of the same draws before it 0.85-1.0, three shadow passes 1.3, one full-screen two-target pass 0.8, compute 2.5 (mesh draws' 1.0 of it), about 100 small passes 3.
 +- **A clean 60 at 720p on the Thor Max (0.1.12, 2026-12-05, V39, cap 60, Hold 60 off), race windows of 5 s:** Render straight to memory alone 56.0 fps median (0 of 22 windows at 60, 385 interval switches); Skip water and tyre-trail effects alone 56.0 (13 of 46, 835 switches, uneven by course); both 59.9 (15 of 21, lowest 54.9, 75 switches) and again with Faster texture binding 59.9 (15 of 23, lowest 56.6, 41 switches); Render straight to memory with Faster texture binding and no effects skip 56.2 (4 of 27). Baseline 53.1 (1 of 19, lowest 43.0). With both, late frames wait on the swapchain's acquire (15 ms) and no longer on the GPU; what is left is 57-59 fps above about 1,400 draws. The three are the profile's recommended settings since 0.1.13; a draw skipped by `DM_VK_MESH_LITE` is no longer counted as a device cause (the launcher's skipped-draws notice).
++- **GPU frame with both on (0.1.13, `DM_VK_GPUPROF_AUTO`, 182 race frames at a median of 1,400 draws):** 12.6 ms mean, p50 / p90 / max 12.9 / 14.9 / 18.0: passes 10.5 (100; the scene passes 5.6, shadows 1.2, the full-screen two-target pass 0.75), dispatches 1.9, barriers 0.05. No skipped-draws notice with `DM_VK_MESH_LITE`.
++- **A Grand Prix is heavier, and Hold 60 did not help (0.1.13, 2026-12-05, same setup with Hold 60 on, 10 minutes, 103 race windows):** 1,900 draws a frame at the median (24 racers) against 1,400 in the runs above; 48.5 fps median (55.4 at 1,000-1,400 draws, 52.8 at 1,400-1,700, 48.7 at 1,700-2,100, 41.2 above), GPU busy p50 16.8 ms at 1,700-2,100 draws, no thermal limit (680 MHz throughout). So the clean 60 above holds for lighter races only; open: the same cup with Hold 60 off.
++- **Low-memory kill in that Grand Prix (after the third course, 609 s):** images 30 MiB → 1.9 GB (first race) → 3.0 GB (4,755 images) under a measured cache limit of 7.3-8.0 GB, Vulkan memory 4.1 GB, RSS 5.8 GB with swap 13 → 498 MiB over the last 4 minutes; `MemAvailable` 9.1 GB of 15.3 at the start. Since 0.1.14 `low_ram_img_cache_max_mb 2560` with Game settings > Limit texture memory (`DM_VK_LOW_RAM=1`, recommended on); open: whether a course needs more than the ceiling (re-uploads).
 +- **From Peanuts Native (igawa6):** Turnip v27.0.0-R3 (Mesa git-c5ef4bdfab) is marked bad on Adreno 7xx: on an AYN Thor it striped the picture; 27.0.0-R2 (git-2648b2059f, the Mesa of Turnip Gen8 V39) was clean (f5e374ef). So D2N's recommended driver is not one for the Thor.
 +- **Mesh look-ahead past render target changes (`DM_VK_MESH_EMU_RT=1`, off; measured slower, not offered in Game settings):** the mesh look-ahead stopped at every SET_RT, and with `DM_VK_PASS_KEEP` a mesh draw after one found no entry and was counted as a split. With the switch the look-ahead goes on past one of the same targets for draws whose task and mesh shaders write no memory and sample none of the pass's targets (such a SET_RT is where NVN games expect the pass's depth writes to be seen by texture reads, as the draw path's depth sampling rule takes it), and past one of other targets for draws that sample no texture (`vka_exec.c` `memu_rt_cross`). Thor Max, Kart Native 0.1.6, T30, Hold 60 fps, two races (2026-12-04): per frame 4 batches instead of 13, 1 split instead of 11, 14 compute barriers instead of 40, 161 full barriers instead of 171, about 106 target changes crossed; but still 112 render passes a frame (most of the 11 "splits" were passes that ended at that draw anyway, over other targets), the same GPU time (`DM_VK_GPUPROF`: 14.9 ms median, 17.9 p90, against 14.8 / 17.9), and slower: 53.2 fps at 1,450 draws against 55.5 (three 0.1.5 races agreed within 0.2), with frames over 30 ms 141 instead of 31 and the replay thread blocked over 10 ms in 134 long frames instead of 17 (open: on what; not a command buffer slot, the encoder or a new arena). No picture problem was reported.
 +- **Per-dispatch GPU time:** `DM_VK_GPUPROF_DISP=1` with `DM_VK_GPUPROF` ends every dispatch of the timed frame in a full barrier, so the `by compute shader` line times each shader. Thor Max, 0.1.6, 140 race frames (2026-12-04): about 100 dispatches a frame, 2.5 ms in all with the extra barriers. The costliest: `884e450372cf9ea3` (`DrivePassShaderDefault.sharcb#BAHS@0x98590`, workgroups 4x4x4, 2,304 bytes of shared memory) 0.58 ms a frame in one dispatch of 66 workgroups; `2a89b6d4df731b8d` (`#BAHS@0xaca28`, 64 threads, 49,152 bytes of shared memory: over the Adreno 740's 32 KiB, so in the shared memory spill buffer) 0.26 ms in 6.5 one-workgroup dispatches; then `8f3581eb40d8ce71`, `faf9f53026b7cc43` and `700fc07fb0982e08` (2,560 workgroups each) 0.06-0.09 ms each. Open: why `884e450372cf9ea3` costs 0.58 ms (its translated code, in the pack).
@@ -91,10 +94,10 @@ index 14a48f2..62115bc 100644
  
  In the order they block. Line numbers are those of `dm/gfx/vk_android/vka_tex.c` at ba792d46.
 diff --git a/dm/games/0400C3F00006E000/game.tsv b/dm/games/0400C3F00006E000/game.tsv
-index ec7d9aa..d55c45f 100644
+index ec7d9aa..47d6538 100644
 --- a/dm/games/0400C3F00006E000/game.tsv
 +++ b/dm/games/0400C3F00006E000/game.tsv
-@@ -82,3 +82,35 @@ aspect	21:9
+@@ -82,3 +82,39 @@ aspect	21:9
  aspect	4:3
  aspect	10:9
  aspect	1:1
@@ -113,7 +116,7 @@ index ec7d9aa..d55c45f 100644
 +# off by default (the owner's choice: the game keeps its speed, a long frame runs two steps); README.md "Kart Native on the AYN Thor Max".
 +# 0.1.13: the Thor Max's 60 fps setup as the defaults (README.md "Kart Native on the AYN Thor Max": 59.9 fps median in races on Turnip Gen8 V39 at 720p, twice, against 53.1
 +# without them): Render straight to memory, Skip water and tyre-trail effects, Faster texture binding. A player's own choice still wins
-+recommend	any	fps_cap=60	option.DM_VK_TU_SYSMEM=on	option.DM_VK_MESH_LITE=on	option.DM_VK_DESC_MEMO=on
++recommend	any	fps_cap=60	option.DM_VK_TU_SYSMEM=on	option.DM_VK_MESH_LITE=on	option.DM_VK_DESC_MEMO=on	option.DM_VK_LOW_RAM=on
 +# Experimental, off by default (vka_draw.c ordered_dispatch): the tree instance allocator 0f682a395b9c31aa run one workgroup at a time on Adreno (nx2android 6ba0796)
 +option	DM_VK_ORDERED	Ordered tree culling (experimental)	Fixes trees that vanish for a frame now and then on Adreno by running one small compute shader in order. Costs well under 1 ms a frame	live
 +# Experimental, off by default (vka_tex.c vka_tex_desc_get): the descriptor memo, a CPU saving in the draw path (README.md "Kart Native on the AYN Thor Max")
@@ -130,6 +133,10 @@ index ec7d9aa..d55c45f 100644
 +option	DM_VK_BAR_SCOPED	Lighter GPU barriers (experimental)	The GPU waits only on the work that matters between passes instead of on everything, so fewer caches are flushed. Turn off if anything flickers	live
 +# For testing (vka_gprof.c DM_VK_GPUPROF_AUTO): one frame in 50 timed step by step, the gpu prof lines of the log
 +option	DM_VK_GPUPROF_AUTO	Record GPU timings (for testing)	Writes what the GPU spent on each step of a frame into the log, once every 50 frames. Leave off for normal play	live
++# 0.1.14: a ceiling on the texture cache (vka_tex.c img_limit_update), applied on any device by the option below (DM_VK_LOW_RAM=1). On the Thor Max a Grand Prix ended in
++# Android's low-memory kill after 10 minutes: images 3.0 GB and growing by course under a measured limit of 7-8 GB, process RSS 5.8 GB with 0.5 GB in swap (README.md)
++low_ram_img_cache_max_mb	2560
++option	DM_VK_LOW_RAM	Limit texture memory	Keeps at most about 2.5 GB of textures loaded and drops the oldest ones first, so long sessions do not run the device out of memory. Next start	restart
 diff --git a/dm/gfx/nvn/hle_nvn.c b/dm/gfx/nvn/hle_nvn.c
 index 04abd2e..c101888 100644
 --- a/dm/gfx/nvn/hle_nvn.c
@@ -1810,7 +1817,7 @@ index 6b7a570..05717ca 100644
  DM_VK_UBWC	developer	Graphics			text			both							
  DM_VK_UB_DEFER	developer	Graphics			text			both							
 diff --git a/docs/agents/game-patches.md b/docs/agents/game-patches.md
-index ecf23d0..8b4cde8 100644
+index ecf23d0..38cf64e 100644
 --- a/docs/agents/game-patches.md
 +++ b/docs/agents/game-patches.md
 @@ -44,6 +44,7 @@ Every patch bound tighter than it could be: the open gaps, then the blocked, kep
@@ -1829,6 +1836,14 @@ index ecf23d0..8b4cde8 100644
  | `android_window 1920x1080` | [Fire Emblem Fortune's Weave](../../dm/games/04007EF01F8AE000/README.md) | `game`, at goal | the same default as without the key (Phone 1080p), named in the profile so that one line changes the game's default output (Fire Emblem Fortune's Weave: handheld; original would give docked) |
  | `android_window original` | [Mario Tennis Fever](../../dm/games/0400D4201C6EA000/README.md) | `game`, at goal | a game with graphics_scale rows whose start is not Phone 1080p keeps that start as its default (Mario Tennis Fever: console scale 1, 2048x1152), so adding the rows changes no player's picture |
  | `av1_decoder dav1d` | [Fire Emblem Fortune's Weave](../../dm/games/04007EF01F8AE000/README.md) | `game` → `host`, gap | the default decoder drops frames of this game's movies on the phone; frame-parallel dav1d for every game once it is checked on the other games' movies |
+@@ -854,6 +856,7 @@ Profile keys (`game.tsv`) whose value changes what the host does, set away from
+ | `low_ram_app_pool_mb 5632` | [Fire Emblem Fortune's Weave](../../dm/games/04007EF01F8AE000/README.md) | `game`, at goal | the total the game's SDK sizes its cache of freed pages from, measured on the game; the pool and the map limit stay the profile's |
+ | `low_ram_img_cache_max_mb 1024` | [Fire Emblem Fortune's Weave](../../dm/games/04007EF01F8AE000/README.md) | `game`, at goal | the most image memory the game's scenes need, measured on the game; the measured limit still acts below it |
+ | `low_ram_img_cache_max_mb 1280` | [The Legend of Zelda: Ocarina of Time](../../dm/games/0400486024DEC000/README.md) | `game`, at goal | the most image memory the game's scenes need, measured on the game; the measured limit still acts below it |
++| `low_ram_img_cache_max_mb 2560` | [Mario Kart World](../../dm/games/0400C3F00006E000/README.md) | `game`, at goal | the most image memory the game's scenes need, measured on the game; the measured limit still acts below it |
+ | `low_ram_place_part_mb 256` | [Fire Emblem Fortune's Weave](../../dm/games/04007EF01F8AE000/README.md) | `game` → `host`, gap | less placed memory where RAM is short; a size for every game once the part size's cost is measured on the other games |
+ | `low_ram_place_part_mb 64` | [The Legend of Zelda: Ocarina of Time](../../dm/games/0400486024DEC000/README.md) | `game` → `host`, gap | less placed memory where RAM is short; a size for every game once the part size's cost is measured on the other games |
+ | `mem_map_limit off` | [Castlevania: Belmont's Curse](../../dm/games/0100BA4026E94000/README.md) | `game` → `host`, gap | Horizon's limit, on for every game; `off` only for a profile whose pool is too small (Switch 1 games, not supported) |
 diff --git a/docs/agents/symptoms.md b/docs/agents/symptoms.md
 index 60e761f..85927fe 100644
 --- a/docs/agents/symptoms.md
