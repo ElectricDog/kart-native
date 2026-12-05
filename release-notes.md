@@ -1,4 +1,5 @@
 ## What's new
 
-- **Render straight to memory is back in Game settings (Turnip, experimental, off):** its earlier test never reached a race, so it was taken out without a real measurement. It skips the second geometry pass that tiled rendering needs, and this game is limited by geometry. Takes effect at the next start.
-- **To test for a clean 60 at 720p:** Turnip Gen8 V39, Phone 720p, cap 60, with Render straight to memory and Skip water and tyre-trail effects both on.
+- **The 60 fps setup is now the default:** Render straight to memory, Skip water and tyre-trail effects and Faster texture binding start on (your own choices still win). On a Thor Max with Turnip Gen8 V39 at 720p, races ran at 59.9 fps median in two runs, against 53 before.
+- **No more "skipped draws" notice** when Skip water and tyre-trail effects is on: those draws are skipped on purpose.
+- **Record GPU timings (for testing):** a Game settings switch that writes each frame step's GPU time into the log, for finding what is left to speed up.

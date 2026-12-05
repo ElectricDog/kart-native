@@ -4,7 +4,7 @@ A fork of [Banana Native](https://git.eden-emu.dev/Wick3dPhant0m/BananaNative) t
 
 It installs as its own app beside Banana Native and does not replace it. Like Banana Native, it contains no game files, keys or firmware: you need your own dump of the game, made from your own console.
 
-Work in progress. Best measured setup on a Thor Max with Hold 60 fps off: Turnip Gen8 V39, Phone 720p, cap 60, Faster texture binding on: races at about 53 fps, about 1 frame in 9 shown twice (T30 is a little faster with Hold 60 on). 1080p is GPU-bound at about 43-45 fps on this chip.
+Work in progress. On a Thor Max with Turnip Gen8 V39 at Phone 720p, cap 60, the default settings (Render straight to memory, Skip water and tyre-trail effects, Faster texture binding) ran races at 59.9 fps median in two runs, dipping to 57-59 in the busiest scenes. 1080p is GPU-bound at about 43-45 fps on this chip.
 
 ## What it changes
 
