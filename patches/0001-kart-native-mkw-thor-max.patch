@@ -54,10 +54,10 @@ index c4bb932..1311843 100644
          if (o.containsKey("forgejo")) l.add(UpdateCheck.forgejo(o.get("forgejo")));
          if (o.containsKey("url")) {
 diff --git a/dm/games/0400C3F00006E000/README.md b/dm/games/0400C3F00006E000/README.md
-index 14a48f2..af67167 100644
+index 14a48f2..8153995 100644
 --- a/dm/games/0400C3F00006E000/README.md
 +++ b/dm/games/0400C3F00006E000/README.md
-@@ -225,6 +225,22 @@ Current (2026-11-13, branch `mkw-wide`). Game settings > Aspect ratio lists 21:9
+@@ -225,6 +225,27 @@ Current (2026-11-13, branch `mkw-wide`). Game settings > Aspect ratio lists 21:9
  - **Not done:** the HUD of a split screen is not moved to its half of the picture (mkw-recomp does); no movie detection (a movie pane that covers the canvas keeps the whole picture, so a 16:9 movie would be stretched to a wider or narrower picture); content a 2D layout draws outside its 16:9 canvas (the character grid's off-canvas rows) shows in a narrower picture, as in Ocarina of Time; the picture is read at the start only.
  - Pack: the rewrite has five more gates, so the pack needs Prepare again before this ships.
  
@@ -73,6 +73,11 @@ index 14a48f2..af67167 100644
 +- **Descriptor memo (`DM_VK_DESC_MEMO=1`, Kart Native 0.1.8, live, off by default; `vka_tex.c` `vka_tex_desc_get`):** the draw path's profile on the Thor Max (T30, 720p) put 1.53 of its 4.68 us a draw into its 6 sampled texture bindings (the buffer texture flag, the view memo, the class note and the sampler memo, each a table of its own), of 2.55 us for the whole descriptor set. The memo keeps a sampled texture binding's view, sampler and layout by texture ID, sampler ID and shape while the versions the view and sampler memos check, and the image generation, stay as they were, and while its image is no target of the open pass; a hit marks the image used as a view memo hit does. The descriptors line gives its hit rate. Open: measured on the phone.
 +- **From Banana Native after 0.3.55 (0.1.9):** the `class_note` fix (mleo2003, 5c91bda3 / 03f29ab4: its seen table filled with this game's matching keys and every other key then walked 4,096 slots on each texture binding, 30 % of the replay thread's CPU on a Thor; replay CPU 19.4 -> 17.7 ms a frame there), always on; scoped barriers (Wick3dPhant0m, 521f8df3) as `DM_VK_BAR_SCOPED`, off here. Turnip's render mode as options: `DM_VK_TU_SYSMEM` (`TU_DEBUG=sysmem`) and `DM_VK_TU_PROFILED` (`TU_AUTOTUNE_ALGO=profiled`), after [the sysmem entry](../../../docs/reference/rendering.md#a-vertex-heavy-depth-prepass-in-gmem-on-turnip-android) (Orbitals on the same Thor and T30: 10-15 % less GPU time); this game's 2048² shadow passes are depth-only and vertex-heavy, and its 1280x720 scene passes did not get faster with coarser shading (above). Open: measured on the phone.
 +- **Turnip T30 against Turnip Gen8 V39 on the Thor Max (0.1.6, 2026-12-04):** at 1080p (handheld scale 0, `DM_VK_GPUPROF`) V39 took 18.7 ms of GPU a race frame median and 20.4 ms p90 against T30's 19.8 / 22.5. At 720p with cap 60 and Hold 60, V39 raced at 54.5 fps at 1,450 draws against T30's 55.5: its recording cost 11.0 ms a frame against 8.6 (draw path 5.74 us a draw against 4.85; other records 1.6 ms against 0.6), more than its GPU saving. T30 at 720p stays the best Thor setup measured; 1080p is GPU-bound on either (42.8-44.9 fps).
++- **Hold 60 fps off: V39 over T30 (0.1.9, 2026-12-05, 720p, cap 60, Faster texture binding on).** With Hold 60 off the game's own controller shows a frame twice whenever its work time passes 16.7 ms ([Present interval 1 ↔ 2 in races](#present-interval-1--2-in-races-android-180)), so the GPU's slow frames decide, not the replay's recording. By 5 s window at equal draws (fps, share of interval-2 frames): V39 with Lighter GPU barriers 55.8 / 6 % at 1,300-1,500 draws, 52.7 / 12 % at 1,500-1,700, 53.0 / 12 % above 1,700; T30 with Pick render mode by timing 49.4 / 18 %, 48.5 / 21 %, 48.7 / 21 %; T30 with Lighter GPU barriers 50.9 / 13 %, 50.2 / 18 %, 47.6 / 22 %. V39's race windows: GPU busy p50 / p90 14.6 / 28.3 ms, recording 11.7 ms a frame (T30 10.2-11.4). So V39 is the Thor's driver with Hold 60 off, T30 with it on. In the slow frames the game thread waits about 18 ms on the GPU and the GPU never waits for the recording (0.1 ms): the GPU is the limit. Lighter GPU barriers turned about 120 of 174 full barriers a frame into scoped ones with no measurable change; Pick render mode by timing gave no measurable gain on T30 (neither has a T30 run without it to compare at Hold 60 off).
++- **Render straight to memory (`DM_VK_TU_SYSMEM`), 0.1.9:** one T30 run, 2 race windows: 45.4 fps with a third of the frames at interval 2, then Android's low-memory killer at 48 s. `MemAvailable` was 6.9 GB at its last reading, the same as the next run's, so the kill is not shown to be the mode's; the run was the slowest either way. Out of Game settings since 0.1.10 (`env.txt` still sets it).
++- **Descriptor memo on the phone (0.1.9):** 80-90 % of sampled texture bindings from the memo in races; the draw path's descriptor sets 2.85 → 2.34 us a draw on T30 and 3.06 → 2.36 on V39, texture prepare 2.0 → 0.9 ms a frame on V39. No wrong texture seen.
++- **Where the 720p frame's GPU time goes (T30, `DM_VK_GPUPROF`, 176 race frames of 0.1.6):** 14.8 ms: passes 11.1 ms (113), of which the B10G11R11 + D24S8 scene passes 5.8 ms (about 5 a frame, the largest 2.5-6.0 ms with 260-600 draws), the three D16 2048² shadow passes 1.2 ms, one full-screen RGBA8 x2 pass 0.8 ms; dispatches 2.5 ms (101); the rest in about 90 small passes. The game composites into its 3840x2160 sRGB window texture, which the present scales to the 1080x1920 swapchain. Shader stutter mid-race: misses for targets the game keeps are made on the frame path (their draws cannot be skipped), each new fragment shader's library 60-95 ms (26 in one 2.2 s frame of 0.1.9); the device's prewarm list keeps them for later runs (1,041 → 1,340 → 1,654 keys on V39).
++- **Frame generation fixes from Banana Native (0.1.10):** an sRGB window texture is copied through its UNORM twin into the chain (57b47eb5; this game's window texture is `VK_FORMAT_R8G8B8A8_SRGB`, so generated frames were darker than the game's), generated images keep the game frame's fence (f3a66cee: black bands on an AYN Thor with T30), and the pacer tells its own display backpressure from a slower game (521f8df3's LSFG part, `vka_fg_pace.h`). With a 30 fps cap the game steps twice a frame at full speed and every refresh shows an image; open: measured on the Thor.
 +- **Mesh look-ahead past render target changes (`DM_VK_MESH_EMU_RT=1`, off; measured slower, not offered in Game settings):** the mesh look-ahead stopped at every SET_RT, and with `DM_VK_PASS_KEEP` a mesh draw after one found no entry and was counted as a split. With the switch the look-ahead goes on past one of the same targets for draws whose task and mesh shaders write no memory and sample none of the pass's targets (such a SET_RT is where NVN games expect the pass's depth writes to be seen by texture reads, as the draw path's depth sampling rule takes it), and past one of other targets for draws that sample no texture (`vka_exec.c` `memu_rt_cross`). Thor Max, Kart Native 0.1.6, T30, Hold 60 fps, two races (2026-12-04): per frame 4 batches instead of 13, 1 split instead of 11, 14 compute barriers instead of 40, 161 full barriers instead of 171, about 106 target changes crossed; but still 112 render passes a frame (most of the 11 "splits" were passes that ended at that draw anyway, over other targets), the same GPU time (`DM_VK_GPUPROF`: 14.9 ms median, 17.9 p90, against 14.8 / 17.9), and slower: 53.2 fps at 1,450 draws against 55.5 (three 0.1.5 races agreed within 0.2), with frames over 30 ms 141 instead of 31 and the replay thread blocked over 10 ms in 134 long frames instead of 17 (open: on what; not a command buffer slot, the encoder or a new arena). No picture problem was reported.
 +- **Per-dispatch GPU time:** `DM_VK_GPUPROF_DISP=1` with `DM_VK_GPUPROF` ends every dispatch of the timed frame in a full barrier, so the `by compute shader` line times each shader. Thor Max, 0.1.6, 140 race frames (2026-12-04): about 100 dispatches a frame, 2.5 ms in all with the extra barriers. The costliest: `884e450372cf9ea3` (`DrivePassShaderDefault.sharcb#BAHS@0x98590`, workgroups 4x4x4, 2,304 bytes of shared memory) 0.58 ms a frame in one dispatch of 66 workgroups; `2a89b6d4df731b8d` (`#BAHS@0xaca28`, 64 threads, 49,152 bytes of shared memory: over the Adreno 740's 32 KiB, so in the shared memory spill buffer) 0.26 ms in 6.5 one-workgroup dispatches; then `8f3581eb40d8ce71`, `faf9f53026b7cc43` and `700fc07fb0982e08` (2,560 workgroups each) 0.06-0.09 ms each. Open: why `884e450372cf9ea3` costs 0.58 ms (its translated code, in the pack).
 +- **Ordered tree culling (experimental, off)**, Game settings option `DM_VK_ORDERED` (live): compute `0f682a395b9c31aa` (`DrivePassShaderDefault.sharcb#BAHS@0x30738`, 32 threads a workgroup) takes instance ranges with an atomic add whose result it uses. NVIDIA launches a small dispatch's workgroups in index order and Adreno does not, so the ranges come out in another order each frame; nx2android (elkir0, `feat/switch2-mkw` 6ba0796, Galaxy Z Fold on an Adreno 840) found its main view losing one cell of trees (200-300 draws) in about 1 present of 7, and none in 40 with its dispatches serialized. With the option on, a direct dispatch of that shader with 2-64 workgroups runs one `vkCmdDispatchBase` per workgroup with a barrier between them (`vka_draw.c` `ordered_dispatch`; its pipelines carry `VK_PIPELINE_CREATE_DISPATCH_BASE_BIT`, `vka_pso.c`). Open: whether this tree also flickers on this host (the base-instance fix above resolved the flicker seen here), and its cost on the Adreno 740.
@@ -81,7 +86,7 @@ index 14a48f2..af67167 100644
  
  In the order they block. Line numbers are those of `dm/gfx/vk_android/vka_tex.c` at ba792d46.
 diff --git a/dm/games/0400C3F00006E000/game.tsv b/dm/games/0400C3F00006E000/game.tsv
-index ec7d9aa..9a1eb06 100644
+index ec7d9aa..fe0358e 100644
 --- a/dm/games/0400C3F00006E000/game.tsv
 +++ b/dm/games/0400C3F00006E000/game.tsv
 @@ -82,3 +82,26 @@ aspect	21:9
@@ -106,13 +111,85 @@ index ec7d9aa..9a1eb06 100644
 +option	DM_VK_ORDERED	Ordered tree culling (experimental)	Fixes trees that vanish for a frame now and then on Adreno by running one small compute shader in order. Costs well under 1 ms a frame	live
 +# Experimental, off by default (vka_tex.c vka_tex_desc_get): the descriptor memo, a CPU saving in the draw path (README.md "Kart Native on the AYN Thor Max")
 +option	DM_VK_DESC_MEMO	Faster texture binding (experimental)	Reuses each texture's descriptor from earlier draws instead of looking it up again, which saves CPU time every frame. Turn off if any texture looks wrong	live
-+# Experimental, off by default (vka_driver.c turnip_mode): Turnip's render mode for this game, Orbitals' sysmem finding on the same Thor (README.md "Kart Native on the AYN Thor Max")
-+option	DM_VK_TU_SYSMEM	Render straight to memory (Turnip, experimental)	Turnip draws every pass directly to memory instead of in tiles, which skips the extra geometry pass tiles need. Can be faster in geometry-heavy scenes. Turnip only, next start	restart
-+option	DM_VK_TU_PROFILED	Pick render mode by timing (Turnip, experimental)	Turnip times each pass both ways and keeps the faster one. Turnip only, next start; Render straight to memory wins over it	restart
++# Experimental, off by default (vka_driver.c turnip_mode): Turnip's render mode for this game. Render straight to memory (DM_VK_TU_SYSMEM, TU_DEBUG=sysmem) left the menu in 0.1.10:
++# on the Thor Max (T30, 720p) it doubled a third of race frames, 45 fps, and the one run ended in a low-memory kill (README.md "Kart Native on the AYN Thor Max"); env.txt still sets it
++option	DM_VK_TU_PROFILED	Pick render mode by timing (Turnip, experimental)	Turnip times each pass both ways and keeps the faster one. Turnip only, next start	restart
 +# Experimental, off by default (vka_tex.c vka_barrier_stages_at, from Banana Native 521f8df3): pass ends, dispatch settles and clears wait only on the stages that wrote
 +option	DM_VK_BAR_SCOPED	Lighter GPU barriers (experimental)	The GPU waits only on the work that matters between passes instead of on everything, so fewer caches are flushed. Turn off if anything flickers	live
+diff --git a/dm/gfx/vk_android/lsfg/lsfg.h b/dm/gfx/vk_android/lsfg/lsfg.h
+index 3937e8b..3cbbedf 100644
+--- a/dm/gfx/vk_android/lsfg/lsfg.h
++++ b/dm/gfx/vk_android/lsfg/lsfg.h
+@@ -28,7 +28,7 @@ const char *lsfg_status_name(int status);
+ typedef struct {
+     double last_frame, stable_until, probe_until, next_probe, deficit_since;   // seconds (CLOCK_MONOTONIC); 0 = unset
+     float smoothed_interval, output_credit, probe_base_rate, unloaded_base_rate;
+-    size_t issued, probe_previous_limit, limit; uint32_t probe_failures;
++    size_t issued, probe_previous_limit, limit; uint32_t probe_failures, burst_streak;
+     double below_since;   // decoupled: since when the base has been under min_base while generating (0 = not)
+     float min_base;   // set by the caller with decoupled: the floor (DM_LSFG_MIN_FPS, default 30; 0 = none)
+     int decoupled;   // set by the caller: the game's speed follows its measured rate (the host's frame limiter), so a slower base does not slow the game down
+@@ -36,6 +36,7 @@ typedef struct {
+ typedef struct { size_t generations; int warm; } lsfg_plan;
+ // multiplier 2..4 (images per game frame with target_rate 0), target_rate 0 or the output rate to hold (the multiplier then follows it)
+ lsfg_plan lsfg_pacer_plan(lsfg_pacer *p, size_t capacity, int multiplier, int target_rate, double now);
++lsfg_plan lsfg_pacer_plan_paced(lsfg_pacer *p, size_t capacity, int multiplier, int target_rate, double now, float sample_interval);
+ void lsfg_pacer_reset(lsfg_pacer *p);
+ float lsfg_pacer_floor(const lsfg_pacer *p);   // decoupled: the base rate generation must not push the game under (min_base, or 3/4 of the game's own rate when lower)
+ 
+diff --git a/dm/gfx/vk_android/lsfg/lsfg_pacer.c b/dm/gfx/vk_android/lsfg/lsfg_pacer.c
+index d328f40..90731ff 100644
+--- a/dm/gfx/vk_android/lsfg/lsfg_pacer.c
++++ b/dm/gfx/vk_android/lsfg/lsfg_pacer.c
+@@ -96,7 +96,8 @@ static void update_limit(lsfg_pacer *p, double now, float base_rate, float targe
+     p->probe_until = now + PROBE_DURATION; p->deficit_since = 0; p->output_credit = 0;
+ }
+ 
+-lsfg_plan lsfg_pacer_plan(lsfg_pacer *p, size_t capacity, int multiplier, int target_rate, double now) {
++// PEANUTS(upstream-candidate): accept sample_interval override when display/FIFO backpressure throttles arrival
++lsfg_plan lsfg_pacer_plan_paced(lsfg_pacer *p, size_t capacity, int multiplier, int target_rate, double now, float sample_interval) {
+     lsfg_plan none = {0, 0};
+     if (multiplier < 2) multiplier = 2;
+     if (multiplier > 4) multiplier = 4;
+@@ -105,16 +106,23 @@ lsfg_plan lsfg_pacer_plan(lsfg_pacer *p, size_t capacity, int multiplier, int ta
+     if (!ceiling) { lsfg_pacer_reset(p); return none; }
+     size_t previous_generations = p->issued; p->issued = 0;
+     if (!p->last_frame) { p->last_frame = now; return none; }
+-    float interval = (float)(now - p->last_frame);
++    float raw_interval = (float)(now - p->last_frame);   // PEANUTS(upstream-candidate): wall-clock arrival vs paced sample_interval
+     p->last_frame = now;
+-    if (interval <= 0) { stabilize(p, now); return none; }
++    if (raw_interval <= 0) { stabilize(p, now); return none; }
+     float target = (float)target_rate;
++    float min_interval = 0.0f;
+     if (p->smoothed_interval > 0) {
+         float burst = BURST_CADENCE_RATIO / p->smoothed_interval;
+         if (target > 0 && target * BURST_TARGET_RATIO > burst) burst = target * BURST_TARGET_RATIO;
+-        if (1.0f / interval > burst) { defer_evaluations(p, interval); p->output_credit = 0; return none; }
++        // PEANUTS(upstream-candidate): reject short drained-queue bursts (< 5 frames) while allowing sustained rate recoveries, clamped to the burst bound
++        if (1.0f / raw_interval > burst) {
++            if (++p->burst_streak < 5) { defer_evaluations(p, raw_interval); p->output_credit = 0; return none; }
++            min_interval = 1.0f / burst;
++        }
+     }
+-    if (interval > 1.0f / MINIMUM_BASE_RATE) { stabilize(p, now); return none; }
++    p->burst_streak = 0;
++    if (raw_interval > 1.0f / MINIMUM_BASE_RATE) { stabilize(p, now); return none; }
++    float interval = sample_interval > 0 ? sample_interval : (min_interval > raw_interval ? min_interval : raw_interval);
+     p->smoothed_interval = p->smoothed_interval > 0 ? p->smoothed_interval + (interval - p->smoothed_interval) * INTERVAL_SMOOTHING : interval;
+     if (!previous_generations) {
+         float measured = 1.0f / p->smoothed_interval;
+@@ -142,3 +150,8 @@ lsfg_plan lsfg_pacer_plan(lsfg_pacer *p, size_t capacity, int multiplier, int ta
+     p->issued = generations;
+     return (lsfg_plan){generations, 1};
+ }
++
++// PEANUTS(upstream-candidate): preserve existing signature for callers without backpressure sensing
++lsfg_plan lsfg_pacer_plan(lsfg_pacer *p, size_t capacity, int multiplier, int target_rate, double now) {
++    return lsfg_pacer_plan_paced(p, capacity, multiplier, target_rate, now, 0.0f);
++}
 diff --git a/dm/gfx/vk_android/vka.h b/dm/gfx/vk_android/vka.h
-index e64b279..0906606 100644
+index e64b279..3e469dd 100644
 --- a/dm/gfx/vk_android/vka.h
 +++ b/dm/gfx/vk_android/vka.h
 @@ -408,6 +408,9 @@ VkDescriptorSetLayout vka_bindless_layout(void);
@@ -145,6 +222,14 @@ index e64b279..0906606 100644
  VkPipeline vka_cs_pipeline_img(vka_shader *cs, const vka_layout *lay, uint64_t umask, uint64_t smask);   // with vka_shader_img_module's module; VK_NULL_HANDLE = none (then the base one)
  void vka_pso_save(int force);         // the VkPipelineCache and the prewarm list to the app's files (DM_TEMP): due DM_VK_PCACHE_SAVE_S after the last save, on the saver thread; force 1 = now, on the caller's; 2 = after a slow pipeline (due DM_VK_PCACHE_SAVE_SLOW_S)
  void vka_pso_waits(uint64_t *save_ns, uint64_t *pw_wait_ns);   // cumulative: time saving the cache (saver thread), the frame path's waits for a prewarm thread making the same pipeline
+@@ -703,6 +712,6 @@ void vka_fps_fg(int state, int mult);
+ // to present before it (gen, at most VKA_FG_MAX, the present takes its own references), how long each image of this frame should stay (hold, seconds; 0 = the game's period)
+ // and the output period for the window's frame rate (0 = frame generation off). Present thread only
+ enum { VKA_FG_MAX = 3 };
+-int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence, int format, vka_img **gen, double *hold, double *out_period, double game_t);   // game_t: when the frame had every submission on the queue (seconds, CLOCK_MONOTONIC; 0 = unknown)
++int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence, int format, vka_img **gen, double *hold, double *out_period, double game_t, double acquire_wait, double game_wait);   // acquire_wait, game_wait: the present thread's waits for the swapchain and for the game since the last frame (vka_fg_pace.h); game_t: when the frame had every submission on the queue (seconds, CLOCK_MONOTONIC; 0 = unknown)
+ void vka_present_picture_size(int cw, int ch, int *pw, int *ph);   // vka_present.c: the size in swapchain pixels a crop is shown at, 0 x 0 without a swapchain (present thread)
+ uint64_t vka_refresh_ns(void);   // vka_present.c: the panel's refresh period in ns from display timing, 0 when not known (present thread)
 diff --git a/dm/gfx/vk_android/vka_ctl.c b/dm/gfx/vk_android/vka_ctl.c
 index 5ddf910..bda86a2 100644
 --- a/dm/gfx/vk_android/vka_ctl.c
@@ -539,6 +624,304 @@ index c421127..c39af62 100644
          int bar_kept = 0;   // a game barrier taken inside the open pass (vka_rp_game_barrier): no pass end, no full barrier
          switch (h.op) {   // GPU work other than a dispatch: after the barrier the dispatches before it left pending (vka_draw.c "Dispatch order"), and before a part ends at a draw
          case OP_DRAW: case OP_DRAW_IDX: case OP_DRAW_TEX: case OP_CLEAR_COLOR: case OP_CLEAR_DS: case OP_CLEAR_TEX: case OP_CLEAR_BUF: case OP_COPY_B2B: case OP_COPY_B2T:
+diff --git a/dm/gfx/vk_android/vka_fg_pace.h b/dm/gfx/vk_android/vka_fg_pace.h
+new file mode 100644
+index 0000000..77a01ca
+--- /dev/null
++++ b/dm/gfx/vk_android/vka_fg_pace.h
+@@ -0,0 +1,73 @@
++// Pure C frame-generation pacing math (used by vka_framegen.c and tested by dm/host/tests/t_android_fgpace.c).
++// Breaks the positive feedback loop between lsfg_pacer's smoothed_interval, VK_GOOGLE_display_timing hold,
++// and FIFO swapchain backpressure: when vkAcquireNextImageKHR blocks while the present thread spent no time
++// waiting for the game (neither in the present queue nor on the game's GPU fence), the measured arrival interval
++// is bounded by our own display pacing rather than the game's speed, so the pacer relaxes smoothed_interval
++// back toward the game's unthrottled cadence.
++#pragma once
++#include "lsfg/lsfg.h"
++#include <math.h>
++#include <stddef.h>
++#include <stdint.h>
++
++typedef struct {
++    int warm;
++    size_t ng;
++    int capped;
++    int throttled;
++    double interval;
++    double hold;
++} vka_fg_pace_out;
++
++static inline float vka_fg_sample(const lsfg_pacer *pacer, double period, uint64_t rns, double now,
++                                  size_t prev_ng, double acq_s, double game_wait_s, int *throttled) {
++    double acq_thresh = rns ? 0.5 * ((double)rns / 1e9) : 0.004;
++    *throttled = prev_ng > 0 && acq_s >= acq_thresh && game_wait_s < 0.002;
++    double raw_iv = pacer->last_frame > 0 ? now - pacer->last_frame : 0.0;
++    double deblocked = raw_iv > acq_s ? raw_iv - acq_s : 0.0;
++    double cand = period > deblocked ? period : deblocked;
++    // In uncapped display-interval mode (decoupled, or <=1.05 refreshes on >100 Hz panels where period is the host tick),
++    // never pull smoothed_interval below 2.0 refreshes or generation will flip on/off around 1.9 refreshes (e.g. 61-62 fps / 120 Hz or 31 fps / 60 Hz).
++    if (rns && (pacer->decoupled || (rns < 10000000ull && period * 1e9 <= 1.05 * (double)rns)) && period * 1e9 < 1.9 * (double)rns) {
++        double floor_iv = 2.0 * (double)rns / 1e9;
++        if (cand < floor_iv) cand = floor_iv;
++    }
++    return *throttled && cand > 0 ? (float)cand : 0.0f;
++}
++
++static inline double vka_fg_hold(double interval, size_t ng, uint64_t rns) {
++    double hold = ng ? interval / (double)(ng + 1) : 0;
++    // Snap a hold slightly above a whole number of refreshes down to that whole number (e.g. 34 ms at a 30 fps frame step -> 33.3 ms),
++    // and snap up only within 0.02 refresh for off-nominal panels (119.88 / 59.94 Hz) without lengthening shorter intervals (e.g. 1.86 -> 2.0).
++    if (ng && rns) {
++        double r = hold * 1e9 / (double)rns, w = floor(r), n = round(r);
++        if (w >= 1.0 && r - w <= 0.15) hold = w * (double)rns / 1e9;
++        else if (n >= 1.0 && n > r && n - r <= 0.02) hold = n * (double)rns / 1e9;
++    }
++    return hold;
++}
++
++static inline vka_fg_pace_out vka_fg_pace_step(lsfg_pacer *pacer, uint64_t *count, uint32_t *warm_streak,
++                                               size_t capacity, int mult, int target, double period, uint64_t rns,
++                                               double now, size_t prev_ng, double acq_s, double game_wait_s) {
++    vka_fg_pace_out o = {0};
++    float sample_iv = vka_fg_sample(pacer, period, rns, now, prev_ng, acq_s, game_wait_s, &o.throttled);
++    lsfg_plan plan = lsfg_pacer_plan_paced(pacer, capacity, mult, target, now, sample_iv);
++    uint64_t c = (*count)++;
++    o.warm = plan.warm && c + 1 >= 2;
++    *warm_streak = o.warm ? *warm_streak + 1 : 0;
++    size_t ng = o.warm && *warm_streak >= 2 ? plan.generations : 0;
++    if (ng > capacity) ng = capacity;
++    if (ng && rns && period > 0) {
++        double gp = pacer->smoothed_interval > period ? pacer->smoothed_interval : period;
++        double n = gp * 1e9 / (double)rns;   // refreshes in a game frame (60 fps on 120.46 Hz: 2.01; on 60.00 Hz: 1.00)
++        size_t fit = n < 1.9 ? 0 : (size_t)(n + 0.1) - 1;
++        if (ng > fit) { ng = fit; o.capped = 1; pacer->issued = ng; }   // the pacer counts what was generated (its unloaded rate is measured on frames without)
++    }
++    o.ng = ng;
++    double interval = pacer->smoothed_interval > 0 ? pacer->smoothed_interval : period;
++    if (interval < period) interval = period;
++    o.interval = interval;
++    o.hold = vka_fg_hold(interval, ng, rns);
++    return o;
++}
+diff --git a/dm/gfx/vk_android/vka_framegen.c b/dm/gfx/vk_android/vka_framegen.c
+index 7619d7f..4d81d1f 100644
+--- a/dm/gfx/vk_android/vka_framegen.c
++++ b/dm/gfx/vk_android/vka_framegen.c
+@@ -8,6 +8,7 @@
+ // nxhost_framegen_set (the launcher's in-game settings); DM_LSFG_QUALITY=1 the quality shader set instead of performance (nxhost_framegen_quality)
+ #if defined(__ANDROID__)
+ #include "vka.h"
++#include "vka_fg_pace.h"
+ #include "vk_android.h"
+ #include <stdio.h>
+ #include <stdlib.h>
+@@ -55,8 +56,8 @@ int nxhost_framegen_status(char *buf, int n) {
+ }
+ 
+ #ifndef NX_LSFG
+-int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence, int format, vka_img **gen, double *hold, double *out_period, double game_t) {
+-    (void)serial; (void)crop; (void)period; (void)fence; (void)format; (void)gen; (void)game_t;
++int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence, int format, vka_img **gen, double *hold, double *out_period, double game_t, double acquire_wait, double game_wait) {
++    (void)serial; (void)crop; (void)period; (void)fence; (void)format; (void)gen; (void)game_t; (void)acquire_wait; (void)game_wait;
+     settings_init(); *hold = 0; *out_period = 0;
+     if (atomic_load(&g_on) > 0) { atomic_store(&g_state, -1); reason("%s", "not in this build (built without NX_LSFG)"); vka_fps_fg(-1, 1); }
+     return 0;
+@@ -68,9 +69,9 @@ static struct {
+     lsfg_modules mods;
+     lsfg_chain *chain; VkExtent2D ext; int flow, quality; size_t gens;   // gens: the generated frames a game frame can have in this chain; quality: its shader set
+     vka_img *out[LSFG_MAX_GENERATIONS]; VkImageView out_view[LSFG_MAX_GENERATIONS];
+-    VkCommandPool pool; struct { VkCommandBuffer cb; VkFence fence; vka_img *held; int timed, serial, flow, probed; size_t ng; uint64_t probe_count; unsigned cgen; } fr[NFG]; unsigned fi;
++    VkCommandPool pool; struct { VkCommandBuffer cb; VkFence fence; vka_img *held, *raw; int timed, serial, flow, probed; size_t ng; uint64_t probe_count; unsigned cgen; } fr[NFG]; unsigned fi;
+     unsigned cgen, still_frames;   // cgen: the chain made (counted; the GPU time's average starts again); still_frames: game frames not generated for a still picture
+-    lsfg_pacer pacer; uint64_t count; uint32_t warm_streak;
++    lsfg_pacer pacer; uint64_t count; uint32_t warm_streak; size_t prev_ng;
+     double out_period, longer_since;   // the output period the window's frame rate is set for, and since when a longer one is wanted
+     // The still-picture check (still_*): the probe image of each submission copied to the host, the last one read, and how many game frames in a row matched
+     VkBuffer probe_buf; VkDeviceMemory probe_mem; uint8_t *probe_map, *probe_last; VkDeviceSize probe_stride; VkExtent2D probe_ext; uint64_t probe_last_count; uint32_t still;
+@@ -114,7 +115,10 @@ static int load(void) {
+ static void teardown(void) {
+     if (!F.chain && !F.out[0]) return;
+     vka_queue_idle();   // (a CPU wait: a gate holding the queue opens, vka_dev.c)
+-    for (int i = 0; i < NFG; i++) if (F.fr[i].held) { vka_tex_drop(F.fr[i].held); F.fr[i].held = NULL; }
++    for (int i = 0; i < NFG; i++) {
++        if (F.fr[i].held) { vka_tex_drop(F.fr[i].held); F.fr[i].held = NULL; }
++        if (F.fr[i].raw) { vka_tex_drop(F.fr[i].raw); F.fr[i].raw = NULL; }
++    }
+     lsfg_chain_free(F.chain); F.chain = NULL;
+     for (int i = 0; i < LSFG_MAX_GENERATIONS; i++) {
+         if (F.out_view[i]) vk.vkDestroyImageView(V.dev, F.out_view[i], NULL);
+@@ -122,7 +126,7 @@ static void teardown(void) {
+         if (F.out[i]) vka_tex_drop(F.out[i]);   // the last reference: destroyed by vka_tex.c (with the views the present made of it)
+         F.out[i] = NULL;
+     }
+-    lsfg_pacer_reset(&F.pacer); F.count = 0; F.warm_streak = 0; F.out_period = 0; F.longer_since = 0;
++    lsfg_pacer_reset(&F.pacer); F.count = 0; F.warm_streak = 0; F.prev_ng = 0; F.out_period = 0; F.longer_since = 0;
+     memset(F.in_pre, 0, sizeof F.in_pre); memset(F.in_mv, 0, sizeof F.in_mv); vka_fgui_post_reset();
+     if (F.probe_buf) vk.vkDestroyBuffer(V.dev, F.probe_buf, NULL);
+     if (F.probe_mem) vk.vkFreeMemory(V.dev, F.probe_mem, NULL);
+@@ -169,13 +173,13 @@ static void probe_poll(void) {   // every finished submission's probe, oldest fi
+ }
+ 
+ // An output as a vka_img, so the present shows it as it shows the window texture (blit or the rotated copy) and keeps it alive while it reads it
+-static vka_img *out_new(VkExtent2D e, int i, VkImageView *view) {
++static vka_img *fg_image(VkExtent2D e, VkFormat format, VkImageUsageFlags usage, int i, VkImageView *view) {
+     vka_img *im = calloc(1, sizeof *im);
+     if (!im) return NULL;
+     im->serial = 0xF6000000ull + (uint64_t)i; im->refs = 1; im->inited = 1; im->gpu_owned = 1;
+-    im->f = (vka_fmt){VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_R8G8B8A8_UNORM, 0, 0, 4, 1, 1};
++    im->f = (vka_fmt){format, format, 0, 0, 4, 1, 1};
+     im->d.target = NVN_TEXTURE_TARGET_2D; im->d.width = e.width; im->d.height = e.height; im->d.gob_order = vka_gob_order();
+-    im->usage = VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
++    im->usage = usage;
+     im->aspect = VK_IMAGE_ASPECT_COLOR_BIT; im->w = e.width; im->h = e.height; im->depth = im->layers = im->levels = im->samples = 1;
+     VkImageCreateInfo ci = {VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, .imageType = VK_IMAGE_TYPE_2D, .format = im->f.vk, .extent = {e.width, e.height, 1}, .mipLevels = 1, .arrayLayers = 1,
+         .samples = VK_SAMPLE_COUNT_1_BIT, .tiling = VK_IMAGE_TILING_OPTIMAL, .usage = im->usage};
+@@ -186,11 +190,28 @@ static vka_img *out_new(VkExtent2D e, int i, VkImageView *view) {
+     if (!r) r = vk.vkAllocateMemory(V.dev, &ai, NULL, &im->m.dm);   // its own allocation (vka_imem with no block; size 0: not in the image memory stats)
+     if (!r) r = vk.vkBindImageMemory(V.dev, im->img, im->m.dm, 0);
+     VkImageViewCreateInfo vi = {VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, .image = im->img, .viewType = VK_IMAGE_VIEW_TYPE_2D, .format = im->f.vk, .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
+-    if (!r) r = vk.vkCreateImageView(V.dev, &vi, NULL, view);
+-    if (r) { VRED("frame generation: output image %ux%u: %d", e.width, e.height, r); vka_tex_drop(im); return NULL; }
++    if (!r && view) r = vk.vkCreateImageView(V.dev, &vi, NULL, view);
++    if (r) { VRED("frame generation: image %ux%u: %d", e.width, e.height, r); vka_tex_drop(im); return NULL; }
+     return im;
+ }
+ 
++static vka_img *out_new(VkExtent2D e, int i, VkImageView *view) {
++    return fg_image(e, VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT |
++                    VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, i, view);
++}
++
++static void fg_copy_unorm(VkCommandBuffer cb, VkImage source, VkImage dst, int cx, int cy, int cw, int ch, int init_raw) {
++    if (init_raw) {
++        VkImageMemoryBarrier init = {VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, .dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT,
++            .oldLayout = VK_IMAGE_LAYOUT_UNDEFINED, .newLayout = VK_IMAGE_LAYOUT_GENERAL,
++            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
++            .image = dst, .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
++        vk.vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, NULL, 0, NULL, 1, &init);
++    }
++    VkImageCopy copy = {{VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {cx, cy, 0}, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {0, 0, 0}, {(uint32_t)cw, (uint32_t)ch, 1}};
++    vk.vkCmdCopyImage(cb, source, VK_IMAGE_LAYOUT_GENERAL, dst, VK_IMAGE_LAYOUT_GENERAL, 1, &copy);
++}
++
+ static VkFormat raw_unorm_twin(VkFormat f) {   // as vka_present.c's
+     switch (f) {
+     case VK_FORMAT_R8G8B8A8_SRGB: return VK_FORMAT_R8G8B8A8_UNORM;
+@@ -326,7 +347,7 @@ static void fg_dump(unsigned k, uint64_t count, size_t ng) {
+     if (mem) vk.vkFreeMemory(V.dev, mem, NULL);
+ }
+ 
+-int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence, int format, vka_img **gen, double *hold, double *out_period, double game_t) {
++int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence, int format, vka_img **gen, double *hold, double *out_period, double game_t, double acquire_wait, double game_wait) {
+     settings_init();
+     *hold = 0; *out_period = 0;
+     // After a GPU hang (vka_dev.c) nothing more goes to the queue, as in the present: the fence of a submission behind the hang is never signalled, and the wait for it
+@@ -370,6 +391,21 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
+                   (unsigned long long)serial, format, wv, im->f.vk, (unsigned long long)im->serial);
+         vka_tex_drop(im); F.warm_streak = 0; atomic_store(&g_state, 2); vka_fps_fg(2, 1); return 0;
+     }
++    // A Vulkan blit out of an sRGB image decodes its colors. Present samples
++    // the encoded bytes through an UNORM view, so first copy into an image of
++    // that UNORM layout, then let the ordinary blit handle scaling and swizzles.
++    VkFormat raw_fmt = !wv ? raw_unorm_twin(im->f.vk) : im->f.vk;
++    int normalize = raw_fmt != im->f.vk;
++    if (normalize) {
++        VkFormatProperties unorm = {0};
++        vk.vkGetPhysicalDeviceFormatProperties(V.pd, raw_fmt, &unorm);
++        VkFormatFeatureFlags needed = VK_FORMAT_FEATURE_TRANSFER_DST_BIT | VK_FORMAT_FEATURE_BLIT_SRC_BIT;
++        if (!(im->usage & VK_IMAGE_USAGE_TRANSFER_SRC_BIT) || (unorm.optimalTilingFeatures & needed) != needed) {
++            VRED_ONCE("frame generation: cannot normalize sRGB window format %d", im->f.vk);
++            vka_tex_drop(im); F.warm_streak = 0; atomic_store(&g_state, 2); vka_fps_fg(2, 1); return 0;
++        }
++        fp = unorm;
++    }
+     if (wv) { static int told; if (!told++) VLOG("frame generation: window texture serial %llu (NVN format %#x, VkFormat %d) shares an image of VkFormat %d (owner serial %llu): copied in its own format",
+                                                 (unsigned long long)serial, format, wv, im->f.vk, (unsigned long long)im->serial); }
+     VkExtent2D e = {(uint32_t)cw, (uint32_t)ch};
+@@ -417,7 +453,13 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
+     F.pacer.min_base = (float)VKA_ENV("DM_LSFG_MIN_FPS", 30);   // its floor (live)
+     // The game frame's interval from the game's side (DM_LSFG_PACE_GAME, live, on): measured here, on the present thread, a present backlog lengthened it, the holds with
+     // it, and the backlog kept itself up (Orbitals at 20 fps: the latency grew from 70 to 160 ms and the game fell from 19 to 15 fps within a minute)
+-    lsfg_plan plan = lsfg_pacer_plan(&F.pacer, F.gens, mult, target, game_t > 0 && VKA_ENV("DM_LSFG_PACE_GAME", 1) ? game_t : mono_s());
++    uint64_t rns = VKA_ENV("DM_VK_FG_REFRESH_CAP", 1) ? vka_refresh_ns() : 0;
++    int use_game_time = game_t > 0 && VKA_ENV("DM_LSFG_PACE_GAME", 1);
++    double pace_time = use_game_time ? game_t : tnow;
++    int throttled;
++    float sample = vka_fg_sample(&F.pacer, period, rns, pace_time, F.prev_ng,
++                                 use_game_time ? acquire_wait : 0, game_wait, &throttled);
++    lsfg_plan plan = lsfg_pacer_plan_paced(&F.pacer, F.gens, mult, target, pace_time, sample);
+     uint64_t count = F.count++;
+     int warm = plan.warm && count + 1 >= 2;
+     F.warm_streak = warm ? F.warm_streak + 1 : 0;
+@@ -431,7 +473,7 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
+     // 60 Hz with the request for 120, and x2 held Donkey Kong Bananza's 60 fps menus at 30 fps (its level was reached 18 s later, int-792f6e4d t1). Generated frames only
+     // as many as the refreshes in the game's own period leave room for (its requested period, not the measured interval, which a throttled game would lengthen)
+     // DM_VK_FG_REFRESH_CAP=0: no cap (a driver whose display timing reports a refresh the panel does not run at)
+-    uint64_t rns = VKA_ENV("DM_VK_FG_REFRESH_CAP", 1) ? vka_refresh_ns() : 0; int capped = 0;
++    int capped = 0;
+     if (ng && rns && period > 0) {
+         // The game's frame period: the present's (at least the frame limit's, above), or the measured one when longer. With DM_PRESENT_INTERVAL=display (Donkey Kong
+         // Bananza's uncapped mode) every present declares the host's tick (8.3 ms at 120 Hz) whatever the game's own rate, which left no refresh for a generated frame and
+@@ -464,6 +506,20 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
+     gputime_take(k); probe_poll();
+     vka_fgui_post_done(k);   // the slot's cut decision (DM_FG_CUT_LOG)
+     if (F.fr[k].held) { vka_tex_drop(F.fr[k].held); F.fr[k].held = NULL; }
++    int direct_raw = normalize && raw_fmt == VK_FORMAT_R8G8B8A8_UNORM && !fit;
++    int init_raw = 0;
++    if (normalize && !direct_raw) {
++        vka_img *raw = F.fr[k].raw;
++        if (raw && (raw->w != (uint32_t)cw || raw->h != (uint32_t)ch || raw->f.vk != raw_fmt)) {
++            vka_tex_drop(raw); F.fr[k].raw = raw = NULL;
++        }
++        if (!raw) {
++            F.fr[k].raw = fg_image((VkExtent2D){(uint32_t)cw, (uint32_t)ch}, raw_fmt,
++                                   VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, LSFG_MAX_GENERATIONS + k, NULL);
++            if (!F.fr[k].raw) { vka_tex_drop(im); return 0; }
++            init_raw = 1;
++        }
++    }
+     vk.vkResetFences(V.dev, 1, &F.fr[k].fence);
+     VkCommandBuffer cb = F.fr[k].cb; vk.vkResetCommandBuffer(cb, 0);
+     VkCommandBufferBeginInfo bi = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT};
+@@ -480,12 +536,20 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
+     if (use_pre) {
+         VkImageCopy c = {{VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {0, 0, 0}, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {0, 0, 0}, {(uint32_t)cw, (uint32_t)ch, 1}};
+         vk.vkCmdCopyImage(cb, u.pre, VK_IMAGE_LAYOUT_GENERAL, in_c, VK_IMAGE_LAYOUT_GENERAL, 1, &c);
+-    } else if (wv) {   // the same rectangle as the blit (1:1, no flip), without the read in the image's format
+-        VkImageCopy c = {{VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {cx, cy, 0}, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {0, 0, 0}, {(uint32_t)cw, (uint32_t)ch, 1}};
+-        vk.vkCmdCopyImage(cb, im->img, VK_IMAGE_LAYOUT_GENERAL, in_c, VK_IMAGE_LAYOUT_GENERAL, 1, &c);
++    } else if (wv || direct_raw) {   // the same format layout and no scaling (1:1, no flip): one copy keeps the encoded bytes, without the read in the image's format
++        fg_copy_unorm(cb, im->img, in_c, cx, cy, cw, ch, 0);
+     } else {
+-        VkImageBlit b = {{VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {{cx, cy, 0}, {cx + cw, cy + ch, 1}}, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {{0, 0, 0}, {(int32_t)e.width, (int32_t)e.height, 1}}};
+-        vk.vkCmdBlitImage(cb, im->img, VK_IMAGE_LAYOUT_GENERAL, in_c, VK_IMAGE_LAYOUT_GENERAL, 1, &b, fit ? VK_FILTER_LINEAR : VK_FILTER_NEAREST);
++        // A Vulkan blit out of an sRGB image decodes its colours, while the present samples the encoded bytes through a UNORM view (upstream 57b47eb5): an sRGB
++        // window texture is copied into its UNORM twin first, and the blit scales and swizzles from there
++        VkImage src = im->img; int bx = cx, by = cy;
++        if (normalize) {
++            src = F.fr[k].raw->img;
++            fg_copy_unorm(cb, im->img, src, cx, cy, cw, ch, init_raw);
++            vka_barrier(cb);
++            bx = by = 0;
++        }
++        VkImageBlit b = {{VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {{bx, by, 0}, {bx + cw, by + ch, 1}}, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {{0, 0, 0}, {(int32_t)e.width, (int32_t)e.height, 1}}};
++        vk.vkCmdBlitImage(cb, src, VK_IMAGE_LAYOUT_GENERAL, in_c, VK_IMAGE_LAYOUT_GENERAL, 1, &b, fit ? VK_FILTER_LINEAR : VK_FILTER_NEAREST);
+     }
+     int pa = (int)((count + 1) & 1), pc_ = (int)(count & 1), force = count >= 1 && F.in_pre[pa] != use_pre, dch = count >= 1 && F.in_mv[pa] != u.has_mv;
+     F.in_pre[pc_] = use_pre; F.in_mv[pc_] = u.has_mv;
+@@ -530,10 +594,8 @@ int vka_fg_frame(uint64_t serial, const int *crop, double period, uint64_t fence
+     for (size_t g = 0; g < ng; g++) gen[g] = F.out[g];
+     double interval = F.pacer.smoothed_interval > 0 ? F.pacer.smoothed_interval : period;
+     if (interval < period) interval = period;
+-    if (ng) *hold = interval / (double)(ng + 1);
+-    // A hold within 0.15 refresh of a whole number of refreshes is that number: the measured interval runs a little long (34 ms at a 30 fps frame step), and a hold of 17 ms on a
+-    // 16.7 ms panel let each image's desired time (vka_present.c, the previous one's plus the hold) drift across a refresh every few dozen frames, two images in one refresh
+-    if (ng && rns) { double r = *hold * 1e9 / (double)rns, w = floor(r + 0.5); if (w >= 1 && fabs(r - w) <= 0.15) *hold = w * (double)rns / 1e9; }
++    *hold = vka_fg_hold(interval, ng, rns);
++    F.prev_ng = ng;
+     int st2 = ng ? 1 : 2;
+     static int was_capped, was_still;
+     // Why nothing is generated, in the status the launcher shows ("waiting for a steady frame rate" covered every case before, also a game held under its floor for good)
 diff --git a/dm/gfx/vk_android/vka_memu.c b/dm/gfx/vk_android/vka_memu.c
 index 28d84ad..527680a 100644
 --- a/dm/gfx/vk_android/vka_memu.c
@@ -616,6 +999,88 @@ index 8776d0b..30abfd6 100644
          if (!MB.live) {
              MB.live = -1;
              int sa = V.sb_align > 64 ? (int)V.sb_align : 64;
+diff --git a/dm/gfx/vk_android/vka_present.c b/dm/gfx/vk_android/vka_present.c
+index b824095..0107921 100644
+--- a/dm/gfx/vk_android/vka_present.c
++++ b/dm/gfx/vk_android/vka_present.c
+@@ -61,6 +61,7 @@ static VkImage g_simg[MAXIMG]; static VkSemaphore g_sdone[MAXIMG]; static uint32
+ static struct { VkCommandBuffer cb; VkFence fence; VkSemaphore acq; vka_img *held; int used; } g_fr[NFRAME];
+ static VkCommandPool g_ppool; static unsigned g_fi;
+ static uint64_t g_refresh_ns, g_last_desired, g_drawable_ns;
++static uint64_t g_fg_acquire_ns, g_fg_gpu_ns;   // present thread, for one game frame
+ static int g_recreate;
+ static struct { uint64_t n; double t; } g_pres[PRING];
+ static struct { uint64_t n, ns; } g_filled[PRING];   // when each ticket's frame had every submission handed to the queue (vka_present_fill), for the latency line (timing_poll)
+@@ -887,7 +888,9 @@ static int present_one(const pq_item *it) {
+     if (g_fsr.mid[k] && !fsr_wanted()) fsr_free(k);   // FSR switched off live: frame k's fence is signalled, so its intermediate image is no longer read
+     uint32_t idx; uint64_t t0 = now_ns();
+     VkResult r = vk.vkAcquireNextImageKHR(V.dev, g_swap, 1000000000ull, g_fr[k].acq, VK_NULL_HANDLE, &idx);
+-    g_drawable_ns += now_ns() - t0;
++    uint64_t acquire_ns = now_ns() - t0;
++    g_drawable_ns += acquire_ns;
++    g_fg_acquire_ns += acquire_ns;
+     if (r == VK_ERROR_OUT_OF_DATE_KHR) { g_recreate = 1; vka_tex_drop(im); return 0; }
+     if (r == VK_SUBOPTIMAL_KHR) suboptimal();   // presented this once; the next present recreates when the size or the rotation changed
+     if (r && r != VK_SUBOPTIMAL_KHR) { static _Atomic int n; if (atomic_fetch_add(&n, 1) < 8) VRED("vkAcquireNextImageKHR %d", r); vka_tex_drop(im); return 0; }
+@@ -899,7 +902,8 @@ static int present_one(const pq_item *it) {
+     // a barrier making their writes visible, instead of a wait for its timeline value. That wait (on the CPU first, DM_VK_PRESENT_PREWAIT) let the next frame's work
+     // reach the queue ahead of the copy, so each frame waited for the next one's GPU work before it was shown
+     uint64_t fence = it->fence;
+-    if (fence && present_order(fence)) { fence = 0; vka_barrier(cb); }
++    // Keep the explicit wait for generated images (upstream f3a66cee): on Turnip with host-signalled timelines the driver can hold their copy while Android shows the image
++    if (fence && !it->src && present_order(fence)) { fence = 0; vka_barrier(cb); }
+     int cx = 0, cy = 0, cw = im ? (int)im->w : 1, ch = im ? (int)im->h : 1;
+     if (it->has_crop && it->crop[2] > 0 && it->crop[3] > 0) { cx = it->crop[0]; cy = it->crop[1]; cw = it->crop[2]; ch = it->crop[3]; }
+     int ew = (int)(rot_quarter(g_pre) ? g_ext.height : g_ext.width), eh = (int)(rot_quarter(g_pre) ? g_ext.width : g_ext.height);   // the display, as the user sees it
+@@ -981,7 +985,9 @@ static int present_one(const pq_item *it) {
+     // The copy cannot start before the frame ends anyway; only a value already handed to the queue is waited for here (a later one is handled under the lock below)
+     // Test switch DM_VK_PRESENT_PREWAIT=0: no wait here (as before), for A/B runs
+     if (fence && !vka_hung() && VKA_ENV("DM_VK_PRESENT_PREWAIT", 1) && fence <= __atomic_load_n(&V.tl_queued, __ATOMIC_ACQUIRE)) {
++        uint64_t start = now_ns();
+         VkResult vka_tl_wait(VkSemaphore s, uint64_t v, uint64_t timeout_ns); vka_tl_wait(V.tl, fence, vka_hang_ns());   // a timeout: the submission below waits as before, and the hang handling sees it
++        g_fg_gpu_ns += now_ns() - start;
+     }
+     // No gate pending when the copy goes to the queue (vka_dev.c vka_gate_drain): on Turnip the driver would hold the copy back behind the gated work while Android
+     // already shows the image. DM_VK_PRESENT_GATE_WAIT=<ms> (live; 30 on Turnip, 0 = off elsewhere): the longest wait, after which the present goes on as before
+@@ -1052,19 +1058,35 @@ static void *present_main(void *arg) {
+     (void)arg; pthread_setname_np(pthread_self(), "vk-present"); vka_fp_host("vk-present"); vka_perf_thread(-8);
+     pthread_mutex_lock(&g_pmu);
+     for (;;) {
++        uint64_t wait_start = now_ns();
+         while (g_pq_read == g_pq_fill && g_win_ack == g_win_gen) pthread_cond_wait(&g_pcv, &g_pmu);
+         if (g_win_ack != g_win_gen) { window_take(); continue; }
++        // Frame generation's pacing (vka_fg_pace.h, upstream 521f8df3): the time this thread waited for the game (the queue, its GPU fence) apart from the time the
++        // swapchain's acquire blocked it, so the pacer does not take its own display backpressure for a slower game
++        double game_wait = (now_ns() - wait_start + g_fg_gpu_ns) / 1e9;
++        double acquire_wait = g_fg_acquire_ns / 1e9;
++        g_fg_acquire_ns = g_fg_gpu_ns = 0;
+         pq_item it = g_pq[g_pq_read % PQ]; g_pq_read++;
++        double game_t = g_filled[it.ticket % PRING].n == it.ticket ? g_filled[it.ticket % PRING].ns / 1e9 : 0;
+         pthread_mutex_unlock(&g_pmu);
+         vka_img *gen[VKA_FG_MAX]; double hold = 0, out_period = 0;   // frame generation: the images shown before this frame, each for hold seconds
+         // (vka_fg_frame's work starts with a barrier: with DM_VK_PRESENT_ORDER it waits for the frame by the queue's order too, and its submission no longer blocks
+         // the queue lock until the frame ends, which held the replay's next submissions back)
+-        double game_t = g_filled[it.ticket % PRING].n == it.ticket ? g_filled[it.ticket % PRING].ns / 1e9 : 0;
+-        int ng = g_surf ? vka_fg_frame(it.t.serial, it.has_crop ? it.crop : NULL, it.period, it.fence && present_order(it.fence) ? 0 : it.fence, (int)it.t.d.format, gen, &hold, &out_period, game_t) : 0;
++        int ng = g_surf ? vka_fg_frame(it.t.serial, it.has_crop ? it.crop : NULL, it.period, it.fence && present_order(it.fence) ? 0 : it.fence, (int)it.t.d.format, gen, &hold, &out_period, game_t, acquire_wait, game_wait) : 0;
+         double game_period = it.period;
+         g_fg_on = out_period > 0;
+         if (out_period > 0) it.period = out_period;
+-        for (int g = 0; g < ng; g++) { pq_item gi = it; gi.src = gen[g]; gi.fit_w = it.has_crop && it.crop[2] > 0 && it.crop[3] > 0 ? it.crop[2] : (int)it.t.d.width; gi.fit_h = it.has_crop && it.crop[2] > 0 && it.crop[3] > 0 ? it.crop[3] : (int)it.t.d.height; gi.has_crop = 0; gi.ticket = 0; gi.fence = 0; gi.hold = hold; gi.first = !g; vka_fps_note(present_one(&gi), 1); }
++        // Generated images keep the game frame's timeline fence (upstream f3a66cee, from Peanuts Native 5dfc7878e): on Turnip with host-signalled timelines the driver could
++        // hold their copy while Android already showed the image (black bands across generated frames on an AYN Thor). DM_LSFG_GEN_PREWAIT=0 presents them without it
++        uint64_t gen_fence = ng && VKA_ENV("DM_LSFG_GEN_PREWAIT", 1) ? it.fence : 0;
++        for (int g = 0; g < ng; g++) {
++            pq_item gi = it;
++            gi.src = gen[g];
++            gi.fit_w = it.has_crop && it.crop[2] > 0 && it.crop[3] > 0 ? it.crop[2] : (int)it.t.d.width;
++            gi.fit_h = it.has_crop && it.crop[2] > 0 && it.crop[3] > 0 ? it.crop[3] : (int)it.t.d.height;
++            gi.has_crop = 0; gi.ticket = 0; gi.fence = gen_fence; gi.hold = hold; gi.first = !g;
++            vka_fps_note(present_one(&gi), 1);
++        }
+         it.first = !ng;
+         it.hold = ng ? hold : game_period;
+         int shown = present_one(&it);
 diff --git a/dm/gfx/vk_android/vka_pso.c b/dm/gfx/vk_android/vka_pso.c
 index 0d9a646..f257c46 100644
 --- a/dm/gfx/vk_android/vka_pso.c
@@ -837,11 +1302,383 @@ index 57d5277..0ff3895 100644
  }
  // ---------- Queue dependencies (vka_qsched.h), on the worker thread ----------
  uint64_t vka_rp_sub_commit_sig(uint64_t reserved, uint64_t signal);   // vka_exec.c
+diff --git a/dm/host/tests/Makefile b/dm/host/tests/Makefile
+index 89d044d..5cee7b6 100644
+--- a/dm/host/tests/Makefile
++++ b/dm/host/tests/Makefile
+@@ -120,6 +120,7 @@ run: $(B)/t_language $(B)/t_motion $(B)/t_heap_size $(B)/t_touch $(B)/t_gesture
+ 	$(B)/t_android_place
+ 	$(B)/t_android_ovl
+ 	$(B)/t_android_pace
++	$(B)/t_android_fgpace
+ 	$(B)/t_lse_unaligned
+ 	$(B)/t_android_skipwarn
+ 	$(B)/t_android_placefail
+@@ -481,7 +482,7 @@ coverage:
+ 	LLVM_PROFILE_FILE="$(call cov_profile,$(B)/cov)" $(MAKE) -i B=$(B)/cov SAN="$(COV_FLAGS)" run
+ 	@$(call cov_export,$(B)/cov)
+ # The Android host's pure parts (dm/host/android): resampler, channel map, SPS size, MediaCodec picture layouts; gamepad / touch / sensor mapping
+-run: $(B)/t_android_av $(B)/t_android_input $(B)/t_android_shlib $(B)/t_android_spvpatch $(B)/t_android_imgmem $(B)/t_android_zshare $(B)/t_android_texlimit $(B)/t_android_tstick $(B)/t_android_dsplanes $(B)/t_android_lowram $(B)/t_android_livemap $(B)/t_android_smap $(B)/t_android_mapbudget $(B)/t_android_rsslog $(B)/t_android_hostmem $(B)/t_android_psogate $(B)/t_android_hangparts $(B)/t_android_wbfollow $(B)/t_android_pckeep $(B)/t_android_pwlist $(B)/t_android_fmtlist $(B)/t_android_place $(B)/t_android_ovl $(B)/t_android_pace $(B)/t_lse_unaligned $(B)/t_android_skipwarn $(B)/t_android_gmem $(B)/t_android_fpenv $(B)/t_android_soft $(B)/t_android_qsched $(B)/t_android_poolslot $(B)/t_android_prepass $(B)/t_android_tlsig $(B)/t_android_texown $(B)/t_android_gbar $(B)/t_android_memu $(B)/t_android_auto $(B)/t_android_layerreq $(B)/t_android_driverpath $(B)/t_android_placefail $(B)/t_android_rplist $(B)/t_android_quad_ind
++run: $(B)/t_android_av $(B)/t_android_input $(B)/t_android_shlib $(B)/t_android_spvpatch $(B)/t_android_imgmem $(B)/t_android_zshare $(B)/t_android_texlimit $(B)/t_android_tstick $(B)/t_android_dsplanes $(B)/t_android_lowram $(B)/t_android_livemap $(B)/t_android_smap $(B)/t_android_mapbudget $(B)/t_android_rsslog $(B)/t_android_hostmem $(B)/t_android_psogate $(B)/t_android_hangparts $(B)/t_android_wbfollow $(B)/t_android_pckeep $(B)/t_android_pwlist $(B)/t_android_fmtlist $(B)/t_android_place $(B)/t_android_ovl $(B)/t_android_pace $(B)/t_android_fgpace $(B)/t_lse_unaligned $(B)/t_android_skipwarn $(B)/t_android_gmem $(B)/t_android_fpenv $(B)/t_android_soft $(B)/t_android_qsched $(B)/t_android_poolslot $(B)/t_android_prepass $(B)/t_android_tlsig $(B)/t_android_texown $(B)/t_android_gbar $(B)/t_android_memu $(B)/t_android_auto $(B)/t_android_layerreq $(B)/t_android_driverpath $(B)/t_android_placefail $(B)/t_android_rplist $(B)/t_android_quad_ind
+ $(B)/t_android_av: t_android_av.c ../android/av_android.h | $(B)
+ 	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -I.. $(WEAK_HOST) -o $@ t_android_av.c
+ $(B)/t_android_input: t_android_input.c ../android/input_map.c ../android/input_map.h ../../gfx/vk_android/vka_present_fit.h ../motion_fusion.h ../dm_input.h | $(B)
+@@ -601,6 +602,8 @@ $(B)/t_android_ovl: t_android_ovl.c $(VKA)/vka_ovl.h | $(B)
+ $(B)/t_android_gmem: t_android_gmem.c $(VKA)/vka_gmem.h ../../gfx/nvn/dmsh_abi.h | $(B)
+ 	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -I.. -o $@ t_android_gmem.c
+ # The pace line's parts (vka_pace.h)
++$(B)/t_android_fgpace: t_android_fgpace.c $(VKA)/vka_fg_pace.h $(VKA)/lsfg/lsfg.h $(VKA)/lsfg/lsfg_pacer.c | $(B)
++	$(CLANG) -O1 -g -Wall -Werror -fsanitize=address,undefined -o $@ $< $(VKA)/lsfg/lsfg_pacer.c -lm
+ $(B)/t_android_pace: t_android_pace.c $(VKA)/vka_pace.h | $(B)
+ 	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -I.. -o $@ t_android_pace.c -lm
+ # Unaligned LSE atomics done in software for a core without FEAT_LSE2 (lse_unaligned.h, crash.c; issue #343)
+diff --git a/dm/host/tests/t_android_fgpace.c b/dm/host/tests/t_android_fgpace.c
+new file mode 100644
+index 0000000..9659441
+--- /dev/null
++++ b/dm/host/tests/t_android_fgpace.c
+@@ -0,0 +1,328 @@
++// PEANUTS(upstream-candidate): frame-generation pacing loop (dm/gfx/vk_android/vka_fg_pace.h + lsfg/lsfg_pacer.c):
++// closed-loop simulation of FIFO swapchain + VK_GOOGLE_display_timing desiredPresentTime backpressure. Verifies
++// recovery from temporary slowdowns across x2/x3/x4, target-FPS mode, and 60/90/120 Hz panels without breaking
++// genuinely GPU-bound, decoupled, or host-capped games.
++#include <math.h>
++#include <stdio.h>
++#include <string.h>
++#include "../../gfx/vk_android/vka_fg_pace.h"
++
++static int fails;
++#define CHECK(c, ...) do { if (!(c)) { fails++; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
++
++typedef struct {
++    lsfg_pacer pacer;
++    uint64_t count;
++    uint32_t warm_streak;
++    size_t prev_ng;
++    double now;
++    double prev_fg_t;
++    double prev_acq_s;
++    double prev_game_wait_s;
++    double last_desired;
++    double swap_free[4];   // when each swapchain image becomes free after SurfaceFlinger displays it
++    int nimg;
++    int img_cur;
++    vka_fg_pace_out last;
++    double last_dt;
++} sim_t;
++
++static void sim_init(sim_t *s, int nimg, int decoupled) {
++    memset(s, 0, sizeof *s);
++    s->pacer.decoupled = decoupled;
++    s->pacer.min_base = 30.0f;
++    s->nimg = nimg;
++    s->now = 10.0;
++    for (int i = 0; i < nimg; i++) s->swap_free[i] = 0.0;
++}
++
++// Simulate one image going through present_one (vkAcquireNextImageKHR + VK_GOOGLE_display_timing desiredPresentTime).
++static void sim_present_one(sim_t *s, double hold_s, double refresh_s, double *acq_acc) {
++    double avail = s->swap_free[s->img_cur];
++    if (avail > s->now) {
++        *acq_acc += avail - s->now;
++        s->now = avail;
++    }
++    double per = hold_s;
++    if (refresh_s > 0 && per < refresh_s) per = refresh_s;
++    double want = s->last_desired > 0 ? s->last_desired + per : s->now;
++    if (want < s->now) want = s->now;
++    s->last_desired = want;
++    // SurfaceFlinger releases this image after it has been displayed for its hold (quantized to at least 1 refresh).
++    s->swap_free[s->img_cur] = want + per;
++    s->img_cur = (s->img_cur + 1) % s->nimg;
++}
++
++// Advance one game frame: the game needs game_dt seconds from the previous frame's start to produce its next frame.
++static void sim_step(sim_t *s, int mult, int target, double period, double refresh_s, double game_dt) {
++    double pq_gpu_wait = 0.0;
++    if (s->count > 0) {
++        double game_ready = s->prev_fg_t + game_dt;
++        if (game_ready > s->now) {
++            pq_gpu_wait = game_ready - s->now;
++            s->now = game_ready;
++        }
++    }
++    double fg_t = s->now;
++    s->last_dt = s->count > 0 ? (fg_t - s->prev_fg_t) : 0.0;
++    s->prev_fg_t = fg_t;
++    uint64_t rns = refresh_s > 0 ? (uint64_t)(refresh_s * 1e9 + 0.5) : 0;
++    vka_fg_pace_out o = vka_fg_pace_step(&s->pacer, &s->count, &s->warm_streak, 3, mult, target, period, rns,
++                                         fg_t, s->prev_ng, s->prev_acq_s, pq_gpu_wait);
++    s->last = o;
++    s->prev_ng = o.ng;
++
++    double acq = 0.0;
++    for (size_t g = 0; g < o.ng; g++) sim_present_one(s, o.hold, refresh_s, &acq);
++    sim_present_one(s, o.ng ? o.hold : period, refresh_s, &acq);
++
++    s->prev_acq_s = acq;
++    s->prev_game_wait_s = pq_gpu_wait;
++}
++
++static void sim_run(sim_t *s, int frames, int mult, int target, double period, double refresh_s, double game_dt) {
++    for (int i = 0; i < frames; i++) sim_step(s, mult, target, period, refresh_s, game_dt);
++}
++
++int main(void) {
++    const double R120 = 1.0 / 120.0, R90 = 1.0 / 90.0, R60 = 1.0 / 60.0;
++    const double P60 = 1.0 / 60.0, P30 = 1.0 / 30.0;
++
++    // 1. 60 fps game on 120 Hz, x2: temporary 30 fps slowdown (photo mode) must recover to 60 fps base / 120 fps output
++    {
++        sim_t s; sim_init(&s, 3, 0);
++        sim_run(&s, 60, 2, 0, P60, R120, P60);
++        CHECK(s.last.ng == 1 && fabs(s.last.hold - R120) < 0.0005, "120Hz x2 warmup: ng=%zu hold=%.4f", s.last.ng, s.last.hold);
++        sim_run(&s, 45, 2, 0, P60, R120, P30);   // 1.5 s slowdown at 30 fps
++        CHECK(s.last.ng == 1 && fabs(s.last.hold - P60) < 0.001, "120Hz x2 slowdown: ng=%zu hold=%.4f", s.last.ng, s.last.hold);
++        sim_run(&s, 60, 2, 0, P60, R120, P60);   // slowdown ends
++        CHECK(s.last.ng == 1 && fabs(s.last.hold - R120) < 0.0005 && fabs(s.last_dt - P60) < 0.001,
++              "120Hz x2 recovery: ng=%zu hold=%.4f dt=%.4f sm=%.4f", s.last.ng, s.last.hold, s.last_dt, s.pacer.smoothed_interval);
++    }
++
++    // 2. 60 fps game on 120 Hz, x3 and x4: slowdown raises fit to 2/3, recovery must drop back to ng=1, 60 fps base
++    for (int mult = 3; mult <= 4; mult++) {
++        sim_t s; sim_init(&s, 3, 0);
++        sim_run(&s, 60, mult, 0, P60, R120, P60);
++        CHECK(s.last.ng == 1, "120Hz x%d warmup: ng=%zu", mult, s.last.ng);
++        sim_run(&s, 45, mult, 0, P60, R120, P30);
++        CHECK(s.last.ng == (size_t)(mult - 1), "120Hz x%d slowdown: ng=%zu", mult, s.last.ng);
++        sim_run(&s, 90, mult, 0, P60, R120, P60);
++        CHECK(s.last.ng == 1 && fabs(s.last.hold - R120) < 0.0005 && fabs(s.last_dt - P60) < 0.001,
++              "120Hz x%d recovery: ng=%zu hold=%.4f dt=%.4f sm=%.4f", mult, s.last.ng, s.last.hold, s.last_dt, s.pacer.smoothed_interval);
++    }
++
++    // 3. 60 fps game on 60 Hz panel (or LTPO stuck at 60 Hz), x2: slowdown starts ng=1, recovery must drop back to ng=0, 60 fps
++    {
++        sim_t s; sim_init(&s, 3, 0);
++        sim_run(&s, 60, 2, 0, P60, R60, P60);
++        CHECK(s.last.ng == 0 && s.last.capped, "60Hz x2 warmup: ng=%zu capped=%d", s.last.ng, s.last.capped);
++        sim_run(&s, 45, 2, 0, P60, R60, P30);
++        CHECK(s.last.ng == 1, "60Hz x2 slowdown: ng=%zu", s.last.ng);
++        sim_run(&s, 60, 2, 0, P60, R60, P60);
++        CHECK(s.last.ng == 0 && fabs(s.last_dt - P60) < 0.001,
++              "60Hz x2 recovery: ng=%zu dt=%.4f sm=%.4f", s.last.ng, s.last_dt, s.pacer.smoothed_interval);
++    }
++
++    // 4. 60 fps game on 90 Hz panel, x2: slowdown starts ng=1, recovery must return to ng=0, 60 fps
++    {
++        sim_t s; sim_init(&s, 3, 0);
++        sim_run(&s, 60, 2, 0, P60, R90, P60);
++        CHECK(s.last.ng == 0 && s.last.capped, "90Hz x2 warmup: ng=%zu capped=%d", s.last.ng, s.last.capped);
++        sim_run(&s, 45, 2, 0, P60, R90, P30);
++        CHECK(s.last.ng == 1, "90Hz x2 slowdown: ng=%zu", s.last.ng);
++        sim_run(&s, 60, 2, 0, P60, R90, P60);
++        CHECK(s.last.ng == 0 && fabs(s.last_dt - P60) < 0.001,
++              "90Hz x2 recovery: ng=%zu dt=%.4f sm=%.4f", s.last.ng, s.last_dt, s.pacer.smoothed_interval);
++    }
++
++    // 5. Target-FPS mode (target=120) on 120 Hz panel: 2.5 s slowdown probes higher limit, recovery returns to ng=1, 60 fps
++    {
++        sim_t s; sim_init(&s, 3, 0);
++        sim_run(&s, 180, 2, 120, P60, R120, P60);   // 3 s: lets pacer probe limit=1
++        CHECK(s.last.ng == 1 && fabs(s.last.hold - R120) < 0.0005, "target 120 warmup: ng=%zu hold=%.4f", s.last.ng, s.last.hold);
++        sim_run(&s, 90, 2, 120, P60, R120, P30);    // 3 s slowdown at 30 fps
++        sim_run(&s, 120, 2, 120, P60, R120, P60);   // recovery
++        CHECK(s.last.ng == 1 && fabs(s.last.hold - R120) < 0.0005 && fabs(s.last_dt - P60) < 0.001,
++              "target 120 recovery: ng=%zu hold=%.4f dt=%.4f sm=%.4f", s.last.ng, s.last.hold, s.last_dt, s.pacer.smoothed_interval);
++    }
++
++    // 6. Severe slowdown (15 fps -> 60 fps) on 120 Hz, x2: must not get stuck in burst filter or at 15 fps
++    {
++        sim_t s; sim_init(&s, 3, 0);
++        sim_run(&s, 60, 2, 0, P60, R120, P60);
++        sim_run(&s, 20, 2, 0, P60, R120, 1.0 / 15.0);
++        sim_run(&s, 90, 2, 0, P60, R120, P60);
++        CHECK(s.last.ng == 1 && fabs(s.last.hold - R120) < 0.0005 && fabs(s.last_dt - P60) < 0.001,
++              "15->60 recovery: ng=%zu hold=%.4f dt=%.4f sm=%.4f", s.last.ng, s.last.hold, s.last_dt, s.pacer.smoothed_interval);
++    }
++
++    // 7. Genuinely GPU-bound / decoupled game (DM_PRESENT_INTERVAL=display, period=8.33 ms on 120 Hz)
++    {
++        sim_t s; sim_init(&s, 3, 1);
++        double p35 = 1.0 / 35.0;
++        sim_run(&s, 60, 2, 0, R120, R120, p35);
++        CHECK(s.last.ng == 1 && fabs(s.last.hold - p35 / 2.0) < 0.001,
++              "decoupled 35fps x2: ng=%zu hold=%.4f want=%.4f", s.last.ng, s.last.hold, p35 / 2.0);
++        // Transition to 50 fps: must smoothly speed up to 50 fps -> 100 fps
++        double p50 = 1.0 / 50.0;
++        sim_run(&s, 60, 2, 0, R120, R120, p50);
++        CHECK(s.last.ng == 1 && fabs(s.last.hold - p50 / 2.0) < 0.001 && fabs(s.last_dt - p50) < 0.001,
++              "decoupled 35->50fps x2: ng=%zu hold=%.4f dt=%.4f", s.last.ng, s.last.hold, s.last_dt);
++    }
++
++    // 8. Genuinely 30 fps decoupled game with x4 on 3-image swapchain (acq_s and game_wait_s both ~16.7 ms): must stay ng=3
++    {
++        sim_t s; sim_init(&s, 3, 1);
++        sim_run(&s, 60, 4, 0, R120, R120, P30);
++        CHECK(s.last.ng == 3 && !s.last.throttled && fabs(s.last.hold - R120) < 0.0005,
++              "decoupled 30fps x4 3-img: ng=%zu throttled=%d hold=%.4f", s.last.ng, s.last.throttled, s.last.hold);
++    }
++
++    // 9. Host FPS cap (30 fps: period=33.33 ms) on 120 Hz and 60 Hz with x2
++    {
++        sim_t s120, s60; sim_init(&s120, 3, 0); sim_init(&s60, 3, 0);
++        sim_run(&s120, 60, 2, 0, P30, R120, P30);
++        sim_run(&s60, 60, 2, 0, P30, R60, P30);
++        CHECK(s120.last.ng == 1 && fabs(s120.last.hold - P60) < 0.0005, "capped 30fps 120Hz: ng=%zu hold=%.4f", s120.last.ng, s120.last.hold);
++        CHECK(s60.last.ng == 1 && fabs(s60.last.hold - P60) < 0.0005, "capped 30fps 60Hz: ng=%zu hold=%.4f", s60.last.ng, s60.last.hold);
++    }
++
++    // 10. Downward-only refresh snap: 1.86 refreshes does not snap UP to 2.0; 2.04 refreshes snaps DOWN to 2.0
++    {
++        lsfg_pacer p = {0}; uint64_t cnt = 0; uint32_t ws = 0;
++        double t = 1.0;
++        uint64_t r120_ns = (uint64_t)(R120 * 1e9 + 0.5);
++        for (int i = 0; i < 30; i++, t += 0.0310) vka_fg_pace_step(&p, &cnt, &ws, 3, 2, 0, P60, r120_ns, t, 1, 0, 0.030);
++        vka_fg_pace_out up = vka_fg_pace_step(&p, &cnt, &ws, 3, 2, 0, P60, r120_ns, t, 1, 0, 0.030);
++        CHECK(up.hold < 0.0160, "1.86 refreshes must not snap up to 2.0: hold=%.5f", up.hold);
++
++        memset(&p, 0, sizeof p); cnt = 0; ws = 0; t = 1.0;
++        for (int i = 0; i < 30; i++, t += 0.0340) vka_fg_pace_step(&p, &cnt, &ws, 3, 2, 0, P30, r120_ns, t, 1, 0, 0.033);
++        vka_fg_pace_out dn = vka_fg_pace_step(&p, &cnt, &ws, 3, 2, 0, P30, r120_ns, t, 1, 0, 0.033);
++        CHECK(fabs(dn.hold - 2.0 * R120) < 0.0001, "2.04 refreshes must snap down to 2.0: hold=%.5f", dn.hold);
++    }
++
++    // 11. 4-image swapchain (typical Android SurfaceFlinger depth), 120 Hz x2 and x4: slowdown -> recovery
++    for (int mult = 2; mult <= 4; mult += 2) {
++        sim_t s; sim_init(&s, 4, 0);
++        sim_run(&s, 60, mult, 0, P60, R120, P60);
++        sim_run(&s, 45, mult, 0, P60, R120, P30);
++        sim_run(&s, 90, mult, 0, P60, R120, P60);
++        CHECK(s.last.ng == 1 && fabs(s.last.hold - R120) < 0.0005 && fabs(s.last_dt - P60) < 0.001,
++              "4-img 120Hz x%d recovery: ng=%zu hold=%.4f dt=%.4f sm=%.4f", mult, s.last.ng, s.last.hold, s.last_dt, s.pacer.smoothed_interval);
++    }
++
++    // 12. Target-FPS mode (target=120) on a >120 Hz panel (121.41 Hz = 8.236 ms) with a fast display-paced game:
++    // must not collapse smoothed_interval below P60 into a 5-frame ng=0 limit cycle (~104 fps).
++    {
++        const double R121 = 0.008236;
++        sim_t s; sim_init(&s, 3, 0);
++        sim_run(&s, 180, 2, 120, P60, R121, 0.004);   // 3 s: let pacer probe limit=1 and settle
++        int gen_ok = 0;
++        for (int i = 0; i < 60; i++) {
++            sim_step(&s, 2, 120, P60, R121, 0.004);
++            if (s.last.ng == 1) gen_ok++;
++        }
++        CHECK(gen_ok == 60 && fabs(s.pacer.smoothed_interval - P60) < 0.0002,
++              "target 120 on 121.4Hz: gen=%d/60 sm=%.5f", gen_ok, s.pacer.smoothed_interval);
++    }
++
++    // 13. Display-interval mode with no cap: must have zero on/off flips at 61.5 fps / 120 Hz x2 and 31 fps / 60 Hz x2
++    {
++        sim_t s120; sim_init(&s120, 3, 1);
++        sim_run(&s120, 90, 2, 0, R120, R120, 1.0 / 61.5);
++        int flips120 = 0; size_t prev = s120.last.ng;
++        for (int i = 0; i < 300; i++) {
++            sim_step(&s120, 2, 0, R120, R120, 1.0 / 61.5);
++            if (s120.last.ng != prev) { flips120++; prev = s120.last.ng; }
++        }
++        CHECK(flips120 == 0 && s120.last.ng == 1, "display 61.5fps 120Hz x2: flips=%d ng=%zu", flips120, s120.last.ng);
++
++        sim_t s60; sim_init(&s60, 3, 1);
++        sim_run(&s60, 90, 2, 0, R60, R60, 1.0 / 31.0);
++        int flips60 = 0; prev = s60.last.ng;
++        for (int i = 0; i < 300; i++) {
++            sim_step(&s60, 2, 0, R60, R60, 1.0 / 31.0);
++            if (s60.last.ng != prev) { flips60++; prev = s60.last.ng; }
++        }
++        CHECK(flips60 == 0 && s60.last.ng == 1, "display 31fps 60Hz x2: flips=%d ng=%zu", flips60, s60.last.ng);
++
++        // Display-interval mode 60 -> 30 -> 60 fps slowdown recovery
++        sim_t srec; sim_init(&srec, 3, 1);
++        sim_run(&srec, 90, 2, 0, R120, R120, P60);
++        sim_run(&srec, 45, 2, 0, R120, R120, P30);
++        sim_run(&srec, 90, 2, 0, R120, R120, P60);
++        CHECK(srec.last.ng == 1 && fabs(srec.last.hold - R120) < 0.0005 && fabs(srec.last_dt - P60) < 0.001,
++              "display 60->30->60 recovery: ng=%zu hold=%.4f dt=%.4f", srec.last.ng, srec.last.hold, srec.last_dt);
++    }
++
++    // 14. Live FPS cap change (30 -> 60 fps with x2 on 120 Hz)
++    {
++        sim_t s; sim_init(&s, 3, 0);
++        sim_run(&s, 90, 2, 0, P30, R120, P30);
++        CHECK(s.last.ng == 1 && fabs(s.last.hold - P60) < 0.0005, "live cap 30fps: ng=%zu hold=%.4f", s.last.ng, s.last.hold);
++        sim_run(&s, 90, 2, 0, P60, R120, P60);
++        CHECK(s.last.ng == 1 && fabs(s.last.hold - R120) < 0.0005 && fabs(s.last_dt - P60) < 0.001,
++              "live cap 30->60fps: ng=%zu hold=%.4f dt=%.4f", s.last.ng, s.last.hold, s.last_dt);
++    }
++
++    // 15. Frame-time jitter (+-1.5 ms) on 60 fps / 120 Hz x2 and slowdown recovery
++    {
++        sim_t s; sim_init(&s, 3, 0);
++        for (int i = 0; i < 60; i++) sim_step(&s, 2, 0, P60, R120, P60 + ((i % 3) - 1) * 0.0015);
++        CHECK(s.last.ng == 1, "jitter warmup: ng=%zu", s.last.ng);
++        for (int i = 0; i < 45; i++) sim_step(&s, 2, 0, P60, R120, P30 + ((i % 3) - 1) * 0.0015);
++        for (int i = 0; i < 90; i++) sim_step(&s, 2, 0, P60, R120, P60 + ((i % 3) - 1) * 0.0015);
++        CHECK(s.last.ng == 1 && fabs(s.last.hold - R120) < 0.0005 && fabs(s.last_dt - P60) < 0.002,
++              "jitter recovery: ng=%zu hold=%.4f dt=%.4f", s.last.ng, s.last.hold, s.last_dt);
++    }
++
++    // 16. Off-nominal panels (119.88 Hz and 59.94 Hz): hold snaps to exact whole refresh without ~10 s drift
++    {
++        const double R11988 = 1001.0 / 120000.0, R5994 = 1001.0 / 60000.0;
++        sim_t s1; sim_init(&s1, 3, 0);
++        sim_run(&s1, 90, 2, 0, P30, R11988, P30);
++        CHECK(s1.last.ng == 1 && fabs(s1.last.hold - 2.0 * R11988) < 1e-6,
++              "119.88Hz 30fps x2 snap: ng=%zu hold=%.6f want=%.6f", s1.last.ng, s1.last.hold, 2.0 * R11988);
++
++        sim_t s2; sim_init(&s2, 3, 0);
++        sim_run(&s2, 90, 2, 0, P60, R11988, P60);
++        CHECK(s2.last.ng == 1 && fabs(s2.last.hold - R11988) < 1e-6,
++              "119.88Hz 60fps x2 snap: ng=%zu hold=%.6f want=%.6f", s2.last.ng, s2.last.hold, R11988);
++
++        sim_t s3; sim_init(&s3, 3, 0);
++        sim_run(&s3, 90, 2, 0, 1.0 / 15.0, R5994, 1.0 / 15.0);
++        CHECK(s3.last.ng == 1 && fabs(s3.last.hold - 2.0 * R5994) < 1e-6,
++              "59.94Hz 15fps x2 snap: ng=%zu hold=%.6f want=%.6f", s3.last.ng, s3.last.hold, 2.0 * R5994);
++    }
++
++    // 17. prev_ng == 0 guard: throttling detector must not fire when frame generation was not generating
++    {
++        lsfg_pacer p = {0}; uint64_t cnt = 0; uint32_t ws = 0;
++        uint64_t r120_ns = (uint64_t)(R120 * 1e9 + 0.5);
++        double t = 1.0;
++        for (int i = 0; i < 10; i++, t += P30) vka_fg_pace_step(&p, &cnt, &ws, 3, 2, 0, P60, r120_ns, t, 0, 0.0, P30);
++        vka_fg_pace_out o = vka_fg_pace_step(&p, &cnt, &ws, 3, 2, 0, P60, r120_ns, t + P30, 0, 0.016, 0.0);
++        CHECK(!o.throttled, "prev_ng==0 must not mark throttled: throttled=%d", o.throttled);
++    }
++
++    // 18. Drained-queue burst filter in target-FPS mode: 4 back-to-back presents (0.2 ms apart) must not skew smoothed_interval
++    {
++        lsfg_pacer p = {0}; uint64_t cnt = 0; uint32_t ws = 0;
++        uint64_t r120_ns = (uint64_t)(R120 * 1e9 + 0.5);
++        double t = 1.0;
++        for (int i = 0; i < 120; i++, t += P30) vka_fg_pace_step(&p, &cnt, &ws, 3, 2, 120, P30, r120_ns, t, 1, 0.0, P30);
++        float before = p.smoothed_interval;
++        for (int i = 0; i < 4; i++) {
++            t += 0.0002;
++            vka_fg_pace_step(&p, &cnt, &ws, 3, 2, 120, P30, r120_ns, t, 1, 0.0, 0.0);
++        }
++        CHECK(fabsf(p.smoothed_interval - before) < 0.0001f,
++              "drained-queue burst skewed smoothed_interval: before=%.5f after=%.5f", before, p.smoothed_interval);
++    }
++
++    if (fails) { printf("t_android_fgpace: %d failed\n", fails); return 1; }
++    printf("t_android_fgpace: ok\n");
++    return 0;
++}
 diff --git a/docs/advanced_settings.tsv b/docs/advanced_settings.tsv
-index 6b7a570..2cc03b8 100644
+index 6b7a570..da6686c 100644
 --- a/docs/advanced_settings.tsv
 +++ b/docs/advanced_settings.tsv
-@@ -504,10 +504,13 @@ DM_VK_ADPF_PIPELINE	developer	Graphics			text			both
+@@ -148,6 +148,7 @@ DM_LSFG_DLL	developer	Diagnostics			text			both
+ DM_LSFG_DUMP	developer	Performance			text			both							
+ DM_LSFG_FIT	developer	Performance			text			both							
+ DM_LSFG_FLOW	developer	Performance			text			both							
++DM_LSFG_GEN_PREWAIT	developer	Performance			text			both							
+ DM_LSFG_GPUTIME	developer	Diagnostics			text			both							
+ DM_LSFG_MIN_FPS	advanced	Performance	Frame generation floor	generated frames look bad when the game runs slowly (raise it); 0 always generates	number	0..120 fps|0,30,45,60	30 fps	game							
+ DM_LSFG_MULT	developer	Performance			text			both							
+@@ -504,10 +505,13 @@ DM_VK_ADPF_PIPELINE	developer	Graphics			text			both
  DM_VK_ADPF_SPAN	developer	Diagnostics			text			both							
  DM_VK_ADPF_SPAN_ANY	advanced	Performance	Keep GPU clock up		toggle			game		Game settings > Keep GPU clock up					
  DM_VK_AFF_ALL	developer	Diagnostics			text			both							
@@ -855,7 +1692,7 @@ index 6b7a570..2cc03b8 100644
  DM_VK_BC_RT	developer	Graphics			text			both							
  DM_VK_BIGIMG_MB	developer	Diagnostics			text			both							
  DM_VK_BIND_LOG	developer	Diagnostics			text			both							
-@@ -523,6 +526,7 @@ DM_VK_CS_ASYNC	developer	Graphics			text			both
+@@ -523,6 +527,7 @@ DM_VK_CS_ASYNC	developer	Graphics			text			both
  DM_VK_CS_SHARED_OVER	developer	Diagnostics			text			both							
  DM_VK_CS_WAIT_MS	developer	Graphics			text			both							
  DM_VK_DEPTH_BOUNDS	developer	Graphics			text			both							
@@ -863,7 +1700,7 @@ index 6b7a570..2cc03b8 100644
  DM_VK_DEVICE_FAULT	developer	Graphics			text			both							
  DM_VK_DISPATCH_LOG	developer	Diagnostics			text			both							
  DM_VK_DISPATCH_ORDER	developer	Graphics			text			both							
-@@ -578,6 +582,7 @@ DM_VK_GPL	developer	Graphics			text			both
+@@ -578,6 +583,7 @@ DM_VK_GPL	developer	Graphics			text			both
  DM_VK_GPL_GIVEUP	developer	Graphics			text			both							
  DM_VK_GPL_PROBE	developer	Diagnostics			text			both							
  DM_VK_GPUPROF	developer	Diagnostics			text			both							
@@ -871,7 +1708,7 @@ index 6b7a570..2cc03b8 100644
  DM_VK_GPUPROF_LIST	developer	Diagnostics			text			both							
  DM_VK_GPUPROF_PSTATS	developer	Diagnostics			text			both							
  DM_VK_GPUPROF_SPLIT	developer	Diagnostics			text			both							
-@@ -655,6 +660,8 @@ DM_VK_MESH_EMU_BAR	developer	Graphics			text			both
+@@ -655,6 +661,8 @@ DM_VK_MESH_EMU_BAR	developer	Graphics			text			both
  DM_VK_MESH_EMU_BATCH	developer	Graphics			text			both							
  DM_VK_MESH_EMU_MB	developer	Graphics			text			both							
  DM_VK_MESH_EMU_RESET	developer	Graphics			text			both							
@@ -880,7 +1717,7 @@ index 6b7a570..2cc03b8 100644
  DM_VK_MESH_IND	developer	Graphics			text			both							
  DM_VK_MESH_LOG	developer	Diagnostics			text			both							
  DM_VK_MESH_PREPASS_DEPTH	developer	Graphics			text			both							
-@@ -680,6 +687,9 @@ DM_VK_OCCLUSION	developer	Graphics			text			both
+@@ -680,6 +688,9 @@ DM_VK_OCCLUSION	developer	Graphics			text			both
  DM_VK_ONE_LANE	developer	Graphics			text		The game profile's one-lane shaders with Qualcomm's driver, none with others	both							
  DM_VK_ONE_LANE_BASE	developer	Graphics			text			both							
  DM_VK_OQ_SPLIT_PASS	developer	Diagnostics			text		1 with Qualcomm's driver when the game profile asks for it, 0 otherwise	both							
@@ -890,7 +1727,7 @@ index 6b7a570..2cc03b8 100644
  DM_VK_OVERLAY	developer	Graphics			text			both							
  DM_VK_PACE_LOG	developer	Diagnostics			text			both							
  DM_VK_PACE_PROF	developer	Diagnostics			text			both							
-@@ -812,6 +822,8 @@ DM_VK_TL_POLL	developer	Diagnostics			text			both
+@@ -812,6 +823,8 @@ DM_VK_TL_POLL	developer	Diagnostics			text			both
  DM_VK_TSCAL	developer	Diagnostics			text			both							
  DM_VK_TS_LOG	developer	Diagnostics			text			both							
  DM_VK_TS_TICK	developer	Graphics			text			both							
@@ -919,11 +1756,39 @@ index ecf23d0..8b4cde8 100644
  | `android_window 1920x1080` | [Fire Emblem Fortune's Weave](../../dm/games/04007EF01F8AE000/README.md) | `game`, at goal | the same default as without the key (Phone 1080p), named in the profile so that one line changes the game's default output (Fire Emblem Fortune's Weave: handheld; original would give docked) |
  | `android_window original` | [Mario Tennis Fever](../../dm/games/0400D4201C6EA000/README.md) | `game`, at goal | a game with graphics_scale rows whose start is not Phone 1080p keeps that start as its default (Mario Tennis Fever: console scale 1, 2048x1152), so adding the rows changes no player's picture |
  | `av1_decoder dav1d` | [Fire Emblem Fortune's Weave](../../dm/games/04007EF01F8AE000/README.md) | `game` → `host`, gap | the default decoder drops frames of this game's movies on the phone; frame-parallel dav1d for every game once it is checked on the other games' movies |
+diff --git a/docs/agents/symptoms.md b/docs/agents/symptoms.md
+index 60e761f..85927fe 100644
+--- a/docs/agents/symptoms.md
++++ b/docs/agents/symptoms.md
+@@ -606,6 +606,7 @@ One line per symptom in the [subsystem references](../reference/): what you see
+ - (Android) frame generation's GPU time does not go down when the picture is shown smaller than the game draws it (Picture size under 100 %, or a window texture larger than the panel): the `frame generation: GPU <ms> a game frame` line reads the same, and the chain's line names the crop's size. → [Frame generation's chain larger than the picture on screen](../reference/frame-rate.md#frame-generations-chain-larger-than-the-picture-on-screen)
+ - (Android) none seen on its own: found by reading. With frame generation on, a GPU hang leaves the present thread in `vka_fg_frame` for good; a frame generation submission that fails leaves the same wait three game frames later. → [Frame generation's waits after a GPU hang](../reference/frame-rate.md#frame-generations-waits-after-a-gpu-hang)
+ - (Android, Vulkan) a frame reaches the screen about two game frames after its last submission: the log's `present latency:` line (from a frame's last submission handed to the queue to its first refresh on screen, p50/p90 every 300 frames) gives p50 96-102 ms at about 20 fps. → [A present copy that waited for its frame's timeline value came after the next frame's work (Android)](../reference/frame-rate.md#a-present-copy-that-waited-for-its-frames-timeline-value-came-after-the-next-frames-work-android)
++- With frame generation and host-signalled timelines enabled, black bands flash across generated images on Turnip. → [Generated frames flash black bands on Turnip](../reference/frame-rate.md#generated-frames-flash-black-bands-on-turnip)
+ - (Android) with frame generation on, a game near 20 fps slows down within a minute (Orbitals 19 → 15 fps) while the `present latency:` line grows from 83 to 163 ms. → [Frame generation's pacing fed on its own present backlog (Android)](../reference/frame-rate.md#frame-generations-pacing-fed-on-its-own-present-backlog-android)
+ - (Android) the game holds its frame rate better with the launcher's overlay off: "almost stable 30" with it off on an AYN Thor (Snapdragon 8 Gen 2, Turnip), drops with it on (GitHub issue moceure/BananaNative #34, no log). The overlay's own CPU work is small (a few sysfs and system-service reads twice a second, the memory on a thread of its own). → [The overlay as Android views over the game's SurfaceView](../reference/frame-rate.md#the-overlay-as-android-views-over-the-games-surfaceview)
+ - (Android) with the picture scaled up to the screen, FSR 1 at the present costs two full-screen passes on every presented image, generated frames included: on a OnePlus Pad 3 Fire Emblem: Fortune's Weave's 2048x1152 window becomes 3392x1908 through EASU into an intermediate image and RCAS into the swapchain image, about 21 M fragment and clear operations and 94 MB of traffic per image, about as much as the whole frame-generation chain (estimate from the pass sizes, not measured). A game on the DLSS stand-in had no choice of its own for this step: it followed the stored Upscaler choice (Nearest, Bilinear or FSR 1). → [The present's scaling of the window to the screen: one pass, or the display's own scaler](../reference/frame-rate.md#the-presents-scaling-of-the-window-to-the-screen-one-pass-or-the-displays-own-scaler)
+@@ -635,6 +636,7 @@ One line per symptom in the [subsystem references](../reference/): what you see
+ - setting `DM_FPS_TARGET=30` or `DM_FPS_LIMIT=30` slows Fast Fusion to roughly half speed (~0.5×) instead of pacing at full game speed. → [Shin'en engine runs at half speed under a 30 fps cap](../reference/frame-rate.md#shinen-engine-runs-at-half-speed-under-a-30-fps-cap)
+ - a frame-step game steps its hold up on a loading or progress screen and then stays at 30 or 20 fps in a scene that fits 60: the log has `frame step: hold 1 → 2` and `2 → 3` a few presents into a start (GPU near 0 vsyncs), then no step down for minutes while the frame's GPU time is well under a vsync. → [Late frames with an idle GPU stepped the hold up, and a hold the GPU does not explain was never probed](../reference/frame-rate.md#late-frames-with-an-idle-gpu-stepped-the-hold-up-and-a-hold-the-gpu-does-not-explain-was-never-probed)
+ - after the app comes back from the background (or a window change on the Mac), a frame-step game runs fast for about a quarter of a second (the frame step's 15 vsyncs paid back) and may step down to 30 or 20 fps for a moment; the log has `frame step: hold 1 → 2` or `1 → 3` right after `[nvn] graphics resumed`. → [A pause steps the hold up or is paid back at double speed](../reference/frame-rate.md#a-pause-steps-the-hold-up-or-is-paid-back-at-double-speed)
++- frame generation can darken an sRGB window image even though the original frame presents with its encoded colors. → [An sRGB window snapshot changes the generated frame's colors](../reference/frame-rate.md#an-srgb-window-snapshot-changes-the-generated-frames-colors)
+ 
+ ## NVN objects
+ 
 diff --git a/docs/env_switches.tsv b/docs/env_switches.tsv
-index 3f4b098..f58ce5e 100644
+index 3f4b098..93c5bab 100644
 --- a/docs/env_switches.tsv
 +++ b/docs/env_switches.tsv
-@@ -502,10 +502,13 @@ DM_VK_ADPF_PIPELINE	switch	`0` (Android, restart, default 1) the ADPF session is
+@@ -146,6 +146,7 @@ DM_LSFG_DLL	path	`=<file>` (Android, restart) the `Lossless.dll` frame generatio
+ DM_LSFG_DUMP	switch	`=<n>` (live; set another value to dump again) the next n game frames that generate write the frame generation chain's images (inputs, flow input, motion fields) and their generated frames as PNGs into the DM_CTL folder, `lsfg-<count>-<name>.png`; each dump holds the present (diagnostic)
+ DM_LSFG_FIT	switch	`0` (Android, live, default 1) frame generation's chain keeps the size of the game's picture (the window texture's crop) when the screen shows it smaller; by default a picture shown smaller on both sides goes into the chain at the size it is shown at, and the generated frames have that size (`vka_framegen.c`, `vka_present_picture_size`)
+ DM_LSFG_FLOW	switch	`=<pct>` (Android, live, default 75) frame generation's motion estimation resolution in % (25-100; `0` auto, the game's own resolution); the launcher sets it
++DM_LSFG_GEN_PREWAIT	switch	`0` / `1` (Android, live, default 1) use the game frame's timeline fence when presenting generated frames; 0 presents them without the fence (diagnostic)
+ DM_LSFG_GPUTIME	diagnostic	`0` (Android, live, default 1) no GPU timestamps around frame generation; with them, every 600 game frames that generate the log gets `frame generation: GPU <ms> a game frame on average`, the longest, the generated frames a game frame and the pass order (`DM_LSFG_SCHED`)
+ DM_LSFG_MIN_FPS	player	`=<fps>` (Android, live, default 30; 0 = none) for a game whose speed follows its measured frame rate (`fps_decouple`), frame generation only runs while the game itself stays at this frame rate or more; a game under it on its own (its rate without generated frames) generates while it keeps three quarters of that rate (lsfg_pacer.c lsfg_pacer_floor)
+ DM_LSFG_MULT	switch	`=<n>` (Android, live, default 2) frame generation's frames per game frame, 2 to 4; the launcher sets it
+@@ -502,10 +503,13 @@ DM_VK_ADPF_PIPELINE	switch	`0` (Android, restart, default 1) the ADPF session is
  DM_VK_ADPF_SPAN	diagnostic	`=<p>` (Android, live; unset: 100 when the ADPF session is the GPU clock floor, or with `DM_VK_ADPF_SPAN_ANY=1` when any floor is on (the queue hint, KGSL or ADPF); else 0): ADPF reports each frame's span (recording start to the GPU end of its last submission) against p % of the game's shortest period (`DM_VK_GPU_FLOOR_PERIOD`) instead of the period against the period; `0` the old reports; set, it wins over `DM_VK_ADPF_SPAN_ANY`
  DM_VK_ADPF_SPAN_ANY	switch	`1` (Android, live, default 0; Game settings › Keep GPU clock up) the ADPF reports carry the frame's span against the game's shortest period (`DM_VK_ADPF_SPAN` 100) with any GPU clock floor on, not only the ADPF one: keeps a host-DCVS Adreno's GPU cap from walking down in a menu (a game stuck at 20 fps after it), at the cost of a higher GPU clock in menus for every game (heat) ([frame-rate.md](reference/frame-rate.md#the-gpu-stays-at-a-low-clock-after-a-menu-the-systems-cap-moved-by-the-adpf-reports-android))
  DM_VK_AFF_ALL	diagnostic	`=<mask>` (Android, live, 0 = untouched) sets the CPU affinity of every thread of the process to that CPU bit mask when the value changes (`sched_setaffinity`); logs the thread count
@@ -937,7 +1802,7 @@ index 3f4b098..f58ce5e 100644
  DM_VK_BC_RT	switch	`0` (Android, live, 1) a block-compressed texture drawn into through an uncompressed view of its blocks (a GPU block encoder) is not drawn into, as before, instead of through an uncompressed shadow copied into it after the pass
  DM_VK_BIGIMG_MB	diagnostic	`=<MiB>` (Android, default 64) logs a `large image:` line (texture serial, size, format, flags, pool) for each image whose memory is at least that size, the first 32; for those images also their first GPU write (frame and site), the other textures found over their storage, and a `ctl: large images the GPU has not written` line with the stats (the largest 8, with the draws that sampled them and what lies over their storage)
  DM_VK_BIND_LOG	diagnostic	`=<hex key>[,…]` (Android, read at each dispatch) logs the binding records of those compute shaders' dispatches (the first 12 in all): each binding's kind, descriptor type, shape, texture ID with its texture, or buffer address and size
-@@ -521,6 +524,7 @@ DM_VK_CS_ASYNC	switch	`0` (Android, live, 1; only with `DM_VK_PSO_ASYNC` threads
+@@ -521,6 +525,7 @@ DM_VK_CS_ASYNC	switch	`0` (Android, live, 1; only with `DM_VK_PSO_ASYNC` threads
  DM_VK_CS_SHARED_OVER	diagnostic	`1` (Android, live, off) makes compute programs whose shared memory exceeds the device's `maxComputeSharedMemorySize` anyway (by default they are not made and their dispatches are skipped); an A/B
  DM_VK_CS_WAIT_MS	switch	`=<ms>` (Android, live, 150; `0` no wait; only with `DM_VK_CS_ASYNC`) how long a dispatch waits for a compute pipeline that neither the map nor the pipeline cache has before it is skipped: the compile starts at once on a thread of its own (`vk-cswait`, outside the asynchronous queue and its gate, one at a time), and one made in time is dispatched, so a short compile costs a short frame instead of a lost dispatch (work the game does once, as Fortune's Weave's scene-load compute, stays undone after a skip: a black sky until restart). One still being made at the deadline goes on there and its dispatches are skipped until it is made; while it runs, a further miss goes to the queue. The asynchronous stats line counts the dispatches that waited, those not made in time and the time
  DM_VK_DEPTH_BOUNDS	switch	`0` (Android, restart, 1) ignores NVN's depth bounds (`nvnCommandBufferSetDepthBounds`), as before they were applied; by default a device with Vulkan's `depthBounds` feature tests them ([Depth bounds](reference/rendering.md#depth-bounds))
@@ -945,7 +1810,7 @@ index 3f4b098..f58ce5e 100644
  DM_VK_DEVICE_FAULT	switch	`0` (Android, restart, 1) leaves `VK_EXT_device_fault` off; by default, on a device that has it, a lost device's fault report (the driver's description, the faulting GPU addresses and their kind, the vendor's codes) is printed after the `GPU hang` lines (`vka_dev.c` `fault_report`)
  DM_VK_DISPATCH_LOG	diagnostic	`1` (Android, live: the next frame) logs one line per dispatch (its index in the frame, shader key, groups, workgroup size, shared memory, flags)
  DM_VK_DISPATCH_ORDER	switch	`1` (Android, live) records a full barrier after every compute dispatch, as before 2026-11-09; default `0`: the barrier after a dispatch waits until other GPU work follows in the same command buffer, and a barrier recorded meanwhile (the game's) settles it, so consecutive dispatches are ordered only by the game's own barriers, as on NVN (docs/reference/rendering.md "A full barrier after every dispatch")
-@@ -576,6 +580,7 @@ DM_VK_GPL	switch	`0` (Android, restart, on where the device has them with fast l
+@@ -576,6 +581,7 @@ DM_VK_GPL	switch	`0` (Android, restart, on where the device has them with fast l
  DM_VK_GPL_GIVEUP	switch	`=<n>` (Android, live, 3) graphics pipeline libraries are turned off for the run after n refused pre-rasterization libraries (pipelines are then made whole)
  DM_VK_GPL_PROBE	diagnostic	`1` (Android, live, off) the first refused pre-rasterization library runs a probe that makes it again with one thing changed at a time and adopts what works; a one-off diagnostic run (it makes ~11-13 libraries on the replay thread: a 1-6 s hitch)
  DM_VK_GPUPROF	diagnostic	`=<n>` (Android, live, 0 = off) times one frame in n step by step with GPU timestamps between the full barriers: `gpu prof:` lines with the frame's GPU time by kind and the costliest steps (each with its pass's size and formats, its vertex / mesh / compute counts and most used shader keys), the time of mesh, vertex and dispatch steps and the dispatch time by compute shader; slows that frame a little
@@ -953,7 +1818,7 @@ index 3f4b098..f58ce5e 100644
  DM_VK_GPUPROF_LIST	diagnostic	`1` (Android, live, off) with `DM_VK_GPUPROF`, logs every step of the timed frame in order (source line, draws, ops, pass)
  DM_VK_GPUPROF_PSTATS	diagnostic	`1` (Android, live, off) with `DM_VK_GPUPROF`, each draw call of the profiled frame inside a pipeline statistics query: `gpu prof pstats` lines with the frame's input primitives, vertex and fragment shader invocations and primitives into and out of clipping (those rejected wholly outside the view volume), the draws wholly outside the view and those partly so, which of them draw a mesh also drawn at the other viewport (split screen), and the shader pairs and passes that lose the most primitives; `2` also lists each wholly-outside draw
  DM_VK_GPUPROF_SPLIT	diagnostic	`=<n>` (Android, live, 0 = off) with `DM_VK_GPUPROF`, ends each render pass of the timed frame after every n draws and opens it again (loadOp LOAD), so each step times n draws (one with n = 1): `gpu prof split:` lines give each vertex / pixel key pair and each pixel key its GPU time above the pass shape's cheapest step (the split's own load / store). The timed frame itself gets much slower
-@@ -653,6 +658,8 @@ DM_VK_MESH_EMU_BAR	switch	`0` (Android, live; default 1, with `DM_VK_BAR_KEEP`)
+@@ -653,6 +659,8 @@ DM_VK_MESH_EMU_BAR	switch	`0` (Android, live; default 1, with `DM_VK_BAR_KEEP`)
  DM_VK_MESH_EMU_BATCH	switch	`=<n>` (Android, live; unset: adaptive) the most mesh draws one batch of mesh draws through compute takes (1 to 128). Unset it is 128, half the size a submission was made with (down to 8) after that submission's largest batch asked for more arena than the arena's limit (`maxStorageBufferRange` or `DM_VK_MESH_EMU_MB`), and doubled again after 64 submissions whose largest batch stayed within a third of it, but never back to a size that outgrew it in this run (`vka_memu.c` `vka_memu_batch_cap`); fewer draws a batch means more look-aheads and render passes split for one
  DM_VK_MESH_EMU_MB	switch	`=<MiB>` (Android, live at the next arena) the most arena one batch of mesh draws through compute may take (one submission's before `DM_VK_MESH_EMU_RESET`), and never more than the device's `maxStorageBufferRange` (128 MiB on Turnip) (default 256; it starts at 16 MiB and grows when a submission asked for more)
  DM_VK_MESH_EMU_RESET	switch	`0` (Android, live; default 1) mesh draws through compute hand out their arena across the whole submission, as before 2026-11-22; with 1 each batch hands it out from its start (the counter cleared before the batch's first full barrier), so the arena holds the largest batch, not every batch of a submission: Ocarina of Time's Hyrule Field asked for 139.6 MiB in a submission, past Turnip's 128 MiB `maxStorageBufferRange`, and lost mesh workgroups (`vka_memu_draw.inc` `memu_restart`)
@@ -962,7 +1827,7 @@ index 3f4b098..f58ce5e 100644
  DM_VK_MESH_IND	switch	`0` (Android, live, on) draws an indirect mesh draw from its NVN2 record itself (x = count, y = first workgroup: nothing drawn) instead of a {count, 1, 1} copy made on the GPU before the pass ([rendering.md](reference/rendering.md#indirect-mesh-draws-drew-nothing))
  DM_VK_MESH_LOG	diagnostic	`1` (Android) logs each task / mesh / pixel shader triple of a mesh draw once, with its first draw's workgroup count and whether the mesh shader has per-primitive outputs
  DM_VK_MESH_PREPASS_DEPTH	switch	`0` (Android, live) the `mesh_prepass_cut` workaround without its depth draw: the colour pass tests LEQUAL instead of EQUAL and the foliage writes no depth and has no cut-out, the old form (default `1`: the prepass's depth drawn with the colour pass's mesh module, [rendering.md](reference/rendering.md#depth-only-mesh-prepass-drawn-as-spikes-on-qualcomms-driver))
-@@ -678,6 +685,9 @@ DM_VK_OCCLUSION	switch	`0` (Android, read once at the first samples-passed reset
+@@ -678,6 +686,9 @@ DM_VK_OCCLUSION	switch	`0` (Android, read once at the first samples-passed reset
  DM_VK_ONE_LANE	switch	`=1` (Android, restart) runs the profile's `subgroup_one_lane` shaders' subgroup operations as one-invocation subgroups on any driver, not only Qualcomm's own (`VK_DRIVER_ID_QUALCOMM_PROPRIETARY`, the default); `0` turns the profile's off on every driver; `=<key>[,<key>...]` adds those shaders on any driver (where the profile's are off, those only); `=1,<key>[,<key>...]` both
  DM_VK_ONE_LANE_BASE	switch	`0` (Android, restart; default 1) a compute shader whose subgroup operations run as one-invocation subgroups takes its base module, not its `DMSH_VK_MOD_SHUFFLE_LDS` one (which addresses whole subgroups through `SubgroupId`), and a module that addresses whole subgroups is not rewritten as one-invocation subgroups; `0` both as before
  DM_VK_OQ_SPLIT_PASS	diagnostic	0 or 1 to override closing a depth pass after an active occlusion query is reported. On Qualcomm when the game profile's `occlusion_split_pass` is on (Ocarina of Time's is off: it cost 2.3x the GPU time on an Adreno 840, so that game offers it as Game settings › Game › Keep cave walls (Qualcomm), also a live switch in the in-game panel's General tab). Live.
@@ -972,7 +1837,7 @@ index 3f4b098..f58ce5e 100644
  DM_VK_OVERLAY	switch	`0` (Android, live, 1) the launcher's overlay (build tag, frame rate and its items) is shown by Android views over the game instead of being drawn by the present into the game's images (`vka_present.c` `ovl_draw`; the views made the app's window draw and the compositor blend a second changing layer, issue #34)
  DM_VK_PACE_LOG	diagnostic	`=<ms>` (Android, live, 5000) a `[vk] pace` line every that many ms: intervals, fps, GPU busy and span p50/p90, the replay's recording and its CPU time, draws, GPU clock floor, ADPF mode, window rate and panel refresh, thermal status and headroom, CPU clocks; `0` off; and a `[vk] pace cost` line: the recording split into draws, texture prepare, submission start, commit and other records, the replay and encoder threads' time on a core, waiting for one and their switches, the encoder's time by kind of call, the draw path by phase (`DM_VK_PACE_PROF`)
  DM_VK_PACE_PROF	diagnostic	`=<n>` (Android, live: the next submission, 16) with `DM_VK_PACE_LOG`, one draw in n is timed by phase for the `[vk] pace cost` line (ten counter reads in such a draw); `0` none (the line then has no draw path part); `DM_VK_PROF=1` times every draw
-@@ -810,6 +820,8 @@ DM_VK_TL_POLL	diagnostic	`1` (Android, live, off) the host's waits for the repla
+@@ -810,6 +821,8 @@ DM_VK_TL_POLL	diagnostic	`1` (Android, live, off) the host's waits for the repla
  DM_VK_TSCAL	diagnostic	`=<n>` (Android, live, 0 = off) for the next n submissions, one `gpu clock:` line with the host's times beside the GPU's own (`vka_exec.c` `cal_log`): from the first part's submit, when each part was handed to the queue and when the submission's completion was processed (the time the game reads as a frame's GPU end); on the GPU's clock, when it began each part and how long it ran. The host span less the GPU span is time that is not GPU time: the wait before the GPU began plus the wait before the host saw its end; with `VK_KHR_calibrated_timestamps` (or the EXT form) the line tells the two apart
  DM_VK_TS_LOG	diagnostic	`=<n>` (Android, at start) logs the first n submissions that carry timestamp reports (`ts log` lines): the completion time, how many reports and the span between the first and the last, and for the first four and the last report its address, its time relative to the completion, its submission slot and (`completion`) whether it took the completion time because no segment query could be read; shows what a game that subtracts two reports reads
  DM_VK_TS_TICK	switch	`0` (Android, live until the measure is in, default 1) GPU times keep the driver's `timestampPeriod` when the timestamp tick measured against the host clock is more than 2 % off it (`vka_tstick.h`, `vka_exec.c` `tick_sample`: five windows of 2 s, each a submission's last timestamp against the host time its completion was processed). By default the measured tick is used from then on for the pace and `[longframe]` lines, the frame statistics, `DM_VK_GPUPROF` and the segment timestamps a game reads; the log says `GPU time: the driver reports … a timestamp tick, but …`
@@ -981,3 +1846,40 @@ index 3f4b098..f58ce5e 100644
  DM_VK_TU_UBWC_HINT	switch	`0` (Android, restart, default 1) Turnip on an Adreno 740 does not get `FD_DEV_FEATURES=enable_tp_ubwc_flag_hint=<1|0>` from the system driver's version (`vka_driver.c` `ubwc_hint`: the texture unit's UBWC flag hint is one register for every driver on the GPU and must match the system driver's, v7xx on, v6xx off, or the picture flickers while Android composites on the GPU); an `FD_DEV_FEATURES` of the environment always wins
  DM_VK_UBWC	switch	`0` (Android, live: images made from then on, 1) every colour image is MUTABLE_FORMAT without a format list, as before (any view format; no UBWC compression on Adreno)
  DM_VK_UB_DEFER	switch	`0` (Android, live, 1) an inline uniform update (`OP_UPDATE_UB`) ends an open render pass at once, as before; by default it is deferred to the pass end and draws in the pass whose uniform buffers overlap it bind a scratch shadow reconstructed from guest memory and the submission's queued writes
+diff --git a/docs/reference/frame-rate.md b/docs/reference/frame-rate.md
+index f31244b..805cca8 100644
+--- a/docs/reference/frame-rate.md
++++ b/docs/reference/frame-rate.md
+@@ -522,6 +522,13 @@ Frame pacing: the host's frame step, engine frame limiters, present intervals an
+ - **Fix:** `vka_present.c` `present_order`: when every submission of the frame is already on the queue (its fence at most `V.tl_queued`), the copy waits for it by the queue's order alone, with a barrier (`vka_barrier`) making its writes visible, and no timeline wait; frame generation's work (`vka_fg_frame`) gets no fence either, so its submission no longer holds the queue lock until the frame ends. `DM_VK_PRESENT_ORDER=0` (live) waits as before.
+ - **Found on:** [Orbitals](../../dm/games/040032B023CA4000/README.md#found-on-this-game) on the AYN Thor (Turnip, Mesa main), split-screen gameplay, Docked 1080p, both cameras turning, 2026-11-17: p50 96-102 → 50-54 ms, the frame rate unchanged.
+ 
++### Generated frames flash black bands on Turnip
++
++- **Symptom:** With frame generation and host-signalled timelines enabled, black bands flash across generated images on Turnip.
++- **Cause:** The generated image reached presentation without the game frame's fence. Turnip could hold the copy while Android was already showing the swapchain image.
++- **Fix:** Carry the game frame's fence into generated presents and keep its timeline wait even when ordinary presents use queue ordering alone (`vka_present.c` `present_main`, `present_one`). `DM_LSFG_GEN_PREWAIT=0` restores the old behavior for A/B runs. Kart Native: ported from Banana Native f3a66cee (from Peanuts Native 5dfc7878e by Eduard Golub) in 0.1.10.
++- **Found on:** Animal Crossing: New Horizons on an AYN Thor with Stable Turnip v2 and Turnip T30 in [Peanuts Native](https://github.com/igawa6/peanuts-native/commit/5dfc7878e00f12929746f96d48ff1c3d090d6843).
++
+ ### Frame generation's pacing fed on its own present backlog (Android)
+ 
+ - **Symptom:** (Android) with frame generation on, a game near 20 fps slows down within a minute (Orbitals 19 → 15 fps) while the `present latency:` line grows from 83 to 163 ms.
+@@ -529,6 +536,7 @@ Frame pacing: the host's frame step, engine frame limiters, present intervals an
+ - **Fix:** `vka_framegen.c` gives the pacer the frame's own time (its last submission handed to the queue, `vka_present_fill`), and `vka_present.c` times a game frame's first image at most one hold from now, still a refresh after the image before. `DM_LSFG_PACE_GAME=0` (live) as before. Tried and dropped: timing the images from when the GPU would have made them, a delay learned from the shown times; a late present thread learned a longer delay (26 images a second, or 125-182 ms).
+ - **Open:** the images still reach the screen in bursts (SurfaceFlinger: 65 % of the gaps 8 ms, the rest 34-42 ms): they are presented before the GPU has made them. The fix would submit the copies at once and present each image once the GPU has finished it, with a risk of a deadlock at the acquire with 4 swapchain images. Frame generation costs about 3 game fps there (22 → 18.7).
+ - **Found on:** [Orbitals](../../dm/games/040032B023CA4000/README.md#found-on-this-game) on the AYN Thor (Turnip, Mesa main), split-screen gameplay, Docked 1080p, frame generation x2 to 60, 2026-11-17: latency 55-57 ms and steady, the game rate held.
++- **Follow-up (Banana Native 521f8df3, Kart Native 0.1.10):** the present thread tracks the time it was blocked acquiring a swapchain image apart from the time it waited for the game; with game-side samples LSFG discounts acquisition stalls caused by its own output (`vka_fg_pace.h`, tested by `t_android_fgpace`). The pacer recognizes sustained rate changes and rounds display holds without lengthening shorter intervals.
+ 
+ ### The overlay as Android views over the game's SurfaceView
+ 
+@@ -746,3 +754,10 @@ Frame pacing: the host's frame step, engine frame limiters, present intervals an
+ - **Fix:** general (upstream nxnative 6ef18a1f, PR #3174; `nvn_fstep.h`, `hle_nvn.c`): a frame shown for `FSTEP_STALL` (8 vsyncs, 133 ms) or more, or one the host names (`nvn_fstep.settle`), is a stall: not counted as late, left out of the 30-frame average and the last costs, at most its hold counted toward the hold timers, and the `FSTEP_GRACE` (30) frames after it neither step up nor complete a trial. A named one also drops its time beyond the hold instead of adding it to the debt (a pause is not time the game owes; a load's stall, which no one names, is still paid back up to 15 vsyncs). The host names a pause at `dm_gfx_suspend(0)`, which Android calls when the app comes back to the screen (`input_android.c`) and the Mac when its window is restored: the sequence is read at the frame's start, so the frame whose span holds the pause is the one marked. Upstream also names window resizes, fullscreen switches and focus regained on the Mac and iOS (front ends this tree does not change). The 30-second frame step line counts the stalls.
+ - **Check:** `t_fstep`: a pause with severe late frames after it keeps hold 1; two display stalls keep hold 1; 22 ms frames after a stall step up once its grace is over (33 frames); three 83 ms frames are not stalls; a named pause is not paid back, an unnamed stall pays back 15 vsyncs; a named change's 40 mildly late frames keep hold 1; a 10 s pause makes no 8 s run; a stall pauses a trial's countdown; `settle` is cleared on every return.
+ - **Found on:** [The Legend of Zelda: Ocarina of Time](../../dm/games/0400486024DEC000/README.md#found-on-this-game) in upstream nxnative (a Mac session with 12 pauses and 4 fullscreen switches).
++
++### An sRGB window snapshot changes the generated frame's colors
++
++- **Symptom:** frame generation can darken an sRGB window image even though the original frame presents with its encoded colors.
++- **Cause:** a Vulkan blit decodes the source image's sRGB channels. The regular presentation path samples an UNORM view of the same encoded bytes, while the frame-generation blit fed linear values into its UNORM input.
++- **Fix:** copy the encoded bytes into the chain input for unscaled RGBA8, or into the source format's UNORM counterpart before scaling or swapping channels. Keep the staging image for reuse after its frame fence.
++- **Found on:** RGBA8 and BGRA8 sRGB Vulkan validation fixtures with the system and Turnip drivers. The old blit gave red 64 where both the original and the normalized snapshot give 137.

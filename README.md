@@ -4,7 +4,7 @@ A fork of [Banana Native](https://git.eden-emu.dev/Wick3dPhant0m/BananaNative) t
 
 It installs as its own app beside Banana Native and does not replace it. Like Banana Native, it contains no game files, keys or firmware: you need your own dump of the game, made from your own console.
 
-Work in progress. Best measured setup on a Thor Max: Turnip T30, Phone 720p, cap 60: races at about 56 fps median. 1080p is GPU-bound at about 43-45 fps on this chip.
+Work in progress. Best measured setup on a Thor Max with Hold 60 fps off: Turnip Gen8 V39, Phone 720p, cap 60, Faster texture binding on: races at about 53 fps, about 1 frame in 9 shown twice (T30 is a little faster with Hold 60 on). 1080p is GPU-bound at about 43-45 fps on this chip.
 
 ## What it changes
 
@@ -18,8 +18,9 @@ Work in progress. Best measured setup on a Thor Max: Turnip T30, Phone 720p, cap
 - **Mesh look-ahead past render target changes** (`DM_VK_MESH_EMU_RT=1`, testing only): fewer mesh batches, but measured about 2 fps slower on the Thor, so it is off and not in Game settings.
 - **Faster texture binding (experimental, off)**: Game settings > Faster texture binding. Reuses each texture's descriptor from earlier draws, a CPU saving on every frame.
 - **Upstream CPU fix (always on):** Banana Native's `class_note` fix, found on a Thor running Mario Kart World: a lookup table filled up and then cost about a quarter of the renderer thread's CPU time.
-- **Turnip render mode (experimental, off):** Game settings > Render straight to memory, and Pick render mode by timing (Turnip only, next start).
+- **Turnip render mode (experimental, off):** Game settings > Pick render mode by timing (Turnip only, next start). Render straight to memory left the menu in 0.1.10: it was slower on the Thor (`DM_VK_TU_SYSMEM=1` in env.txt still sets it).
 - **Lighter GPU barriers (experimental, off):** Game settings > Lighter GPU barriers, ported from Banana Native.
+- **Frame generation fixes from Banana Native (0.1.10):** generated frames keep the game's colours (this game's picture is sRGB, so they came out darker), no black bands on Turnip, and steadier pacing. With Frame rate cap 30 the game still runs at full speed, so cap 30 plus Frame generation x2 shows 60 even frames.
 - **Per-dispatch GPU timing** for testing: `DM_VK_GPUPROF_DISP=1` with `DM_VK_GPUPROF=50` times each compute shader separately (the costliest in races: `884e450372cf9ea3`, 0.58 ms a frame).
 - **In-app updates**: Settings > Updates > Check for updates installs new builds from this repository's releases.
 

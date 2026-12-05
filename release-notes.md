@@ -1,6 +1,6 @@
 ## What's new
 
-- **Big CPU fix from Banana Native (always on):** a lookup table in the renderer filled up during races and then cost about a quarter of the renderer thread's CPU time. Found by a Banana Native contributor on an AYN Thor running Mario Kart World.
-- **Render straight to memory (Turnip, experimental):** Game settings. Draws every pass straight to memory instead of in tiles, which skips the extra geometry pass tiles need. Another game on the same Thor got 10-15% faster this way. Takes effect at the next start.
-- **Pick render mode by timing (Turnip, experimental):** Game settings. Turnip times each pass both ways and keeps the faster. Next start.
-- **Lighter GPU barriers (experimental):** Game settings. Ported from Banana Native.
+- **Frame generation fixes from Banana Native:** generated frames now keep the game's colours (Mario Kart World's picture is sRGB, so they came out darker before), no black bands across generated frames on Turnip (found on an AYN Thor with T30), and the pacing no longer mistakes its own display waits for a slow game.
+- **Render straight to memory is out of Game settings:** it was the slowest setup on the Thor (a third of race frames shown twice) and its one run ended in a low-memory close.
+- **Recommended Thor setup with Hold 60 off:** Turnip Gen8 V39, Phone 720p, cap 60, Faster texture binding on. It showed about half the doubled frames of T30 at the same scene load.
+- **To try for the smoothest picture:** Frame rate cap 30 plus Frame generation x2. The game keeps full speed at 30, and every refresh shows a frame, so motion is even (with a little more input delay).
