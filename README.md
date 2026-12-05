@@ -17,6 +17,9 @@ Work in progress. Best measured setup on a Thor Max: Turnip T30, Phone 720p, cap
 - **Automatic core placement**: the renderer's two busiest threads go to the Thor's fastest cores (no setting needed; up from about 36 to 56 fps in races).
 - **Mesh look-ahead past render target changes** (`DM_VK_MESH_EMU_RT=1`, testing only): fewer mesh batches, but measured about 2 fps slower on the Thor, so it is off and not in Game settings.
 - **Faster texture binding (experimental, off)**: Game settings > Faster texture binding. Reuses each texture's descriptor from earlier draws, a CPU saving on every frame.
+- **Upstream CPU fix (always on):** Banana Native's `class_note` fix, found on a Thor running Mario Kart World: a lookup table filled up and then cost about a quarter of the renderer thread's CPU time.
+- **Turnip render mode (experimental, off):** Game settings > Render straight to memory, and Pick render mode by timing (Turnip only, next start).
+- **Lighter GPU barriers (experimental, off):** Game settings > Lighter GPU barriers, ported from Banana Native.
 - **Per-dispatch GPU timing** for testing: `DM_VK_GPUPROF_DISP=1` with `DM_VK_GPUPROF=50` times each compute shader separately (the costliest in races: `884e450372cf9ea3`, 0.58 ms a frame).
 - **In-app updates**: Settings > Updates > Check for updates installs new builds from this repository's releases.
 

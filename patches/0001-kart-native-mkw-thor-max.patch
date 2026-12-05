@@ -54,10 +54,10 @@ index c4bb932..1311843 100644
          if (o.containsKey("forgejo")) l.add(UpdateCheck.forgejo(o.get("forgejo")));
          if (o.containsKey("url")) {
 diff --git a/dm/games/0400C3F00006E000/README.md b/dm/games/0400C3F00006E000/README.md
-index 14a48f2..1a9bee8 100644
+index 14a48f2..af67167 100644
 --- a/dm/games/0400C3F00006E000/README.md
 +++ b/dm/games/0400C3F00006E000/README.md
-@@ -225,6 +225,21 @@ Current (2026-11-13, branch `mkw-wide`). Game settings > Aspect ratio lists 21:9
+@@ -225,6 +225,22 @@ Current (2026-11-13, branch `mkw-wide`). Game settings > Aspect ratio lists 21:9
  - **Not done:** the HUD of a split screen is not moved to its half of the picture (mkw-recomp does); no movie detection (a movie pane that covers the canvas keeps the whole picture, so a 16:9 movie would be stretched to a wider or narrower picture); content a 2D layout draws outside its 16:9 canvas (the character grid's off-canvas rows) shows in a narrower picture, as in Ocarina of Time; the picture is read at the start only.
  - Pack: the rewrite has five more gates, so the pack needs Prepare again before this ships.
  
@@ -71,6 +71,7 @@ index 14a48f2..1a9bee8 100644
 +- **Measured on the AYN Thor Max (2026-12-04, Kart Native 0.1.3, 720p handheld scale 2, Hold 60 fps, races with 1,200-2,700 draws a frame):** the GPU work fits 60 fps: `DM_VK_GPUPROF=50` timed 186 race frames at 13.7 ms median, 15.7 ms p90 (TurnipZ v0.5.0, GPU at 680 MHz by the KGSL floor, thermal status 0). The costliest steps: a 1280x720 pass of about 600 draws (up to 4 ms), the three 2048² shadow passes (about 1.5 ms together), mesh draws through compute about 1.1 ms; `DM_VK_MESH_EMU=0` did not lower the GPU time measurably. The replay's recording took 17.2 ms of CPU a frame unpinned and 11.4-11.8 ms with `DM_VK_AFF_REPLAY=0x80` (the 3.19 GHz core); Turnip T30 (PurpleVK 26.3) recorded in 9.1 ms against TurnipZ's 11.8 and raced at 53.9 fps median (44.5-59.8) against 48.0. Smaller parts (`DM_VK_CHUNK=200`, `DM_VK_CHUNK_PASS=200`, 12 part submits a frame instead of 3) dropped it to 35.6 fps: the encoder thread woke on the replay's pinned core and each waited about 6 ms a frame for it. Hence the encoder placement in `DM_VK_AFF_AUTO` (`vka_worker.c` `aff_auto`, on by default in Kart Native). Open: the frames still miss 60 where recording and GPU work run one after the other (recording start to GPU end 24-27 ms).
 +- **Measured on Kart Native 0.1.5 (2026-12-04, T30 PurpleVK, Hold 60 fps, 720p, automatic core placement):** races at 56.0 fps median with no switch (50.1-60.1 by 5 s window), falling with the draws: 58.5 fps at 1,200 draws a frame, 52.5 at 1,700 (a line fitted to the windows). At equal draws nothing below moved it: `DM_VK_CHUNK=200 DM_VK_CHUNK_PASS=200` 55.4 against 55.5 at 1,450 draws; `DM_VK_VRS=1 DM_VK_VRS_COARSE=1 DM_VK_VRS_PASSES=c0:122 d:129` shaded 7-9 of about 110 passes a frame at 2x2 and gave 55.6, so the scene passes are not limited by fragment shading; a 120 Hz panel with `DM_VK_FRAME_RATE=0` and the frame rate cap left to the game was slower (50.6, recording 5.9 -> 6.9 us a draw), two changes at once (open: which). Per race frame the replay statistics give about 111 render passes, 13 batches of mesh draws through compute and 11 passes split for a mesh draw (look-ahead stops: render targets 11, wait 2), 21 passes ended later by a game barrier taken inside them, and a 1.2 ms step of about 25 dispatches between two full barriers. The "steps with nothing recorded" of the GPU profile (1.2 ms) are those mesh batches' own steps (`vka_memu_draw.inc` 99 / 100).
 +- **Descriptor memo (`DM_VK_DESC_MEMO=1`, Kart Native 0.1.8, live, off by default; `vka_tex.c` `vka_tex_desc_get`):** the draw path's profile on the Thor Max (T30, 720p) put 1.53 of its 4.68 us a draw into its 6 sampled texture bindings (the buffer texture flag, the view memo, the class note and the sampler memo, each a table of its own), of 2.55 us for the whole descriptor set. The memo keeps a sampled texture binding's view, sampler and layout by texture ID, sampler ID and shape while the versions the view and sampler memos check, and the image generation, stay as they were, and while its image is no target of the open pass; a hit marks the image used as a view memo hit does. The descriptors line gives its hit rate. Open: measured on the phone.
++- **From Banana Native after 0.3.55 (0.1.9):** the `class_note` fix (mleo2003, 5c91bda3 / 03f29ab4: its seen table filled with this game's matching keys and every other key then walked 4,096 slots on each texture binding, 30 % of the replay thread's CPU on a Thor; replay CPU 19.4 -> 17.7 ms a frame there), always on; scoped barriers (Wick3dPhant0m, 521f8df3) as `DM_VK_BAR_SCOPED`, off here. Turnip's render mode as options: `DM_VK_TU_SYSMEM` (`TU_DEBUG=sysmem`) and `DM_VK_TU_PROFILED` (`TU_AUTOTUNE_ALGO=profiled`), after [the sysmem entry](../../../docs/reference/rendering.md#a-vertex-heavy-depth-prepass-in-gmem-on-turnip-android) (Orbitals on the same Thor and T30: 10-15 % less GPU time); this game's 2048² shadow passes are depth-only and vertex-heavy, and its 1280x720 scene passes did not get faster with coarser shading (above). Open: measured on the phone.
 +- **Turnip T30 against Turnip Gen8 V39 on the Thor Max (0.1.6, 2026-12-04):** at 1080p (handheld scale 0, `DM_VK_GPUPROF`) V39 took 18.7 ms of GPU a race frame median and 20.4 ms p90 against T30's 19.8 / 22.5. At 720p with cap 60 and Hold 60, V39 raced at 54.5 fps at 1,450 draws against T30's 55.5: its recording cost 11.0 ms a frame against 8.6 (draw path 5.74 us a draw against 4.85; other records 1.6 ms against 0.6), more than its GPU saving. T30 at 720p stays the best Thor setup measured; 1080p is GPU-bound on either (42.8-44.9 fps).
 +- **Mesh look-ahead past render target changes (`DM_VK_MESH_EMU_RT=1`, off; measured slower, not offered in Game settings):** the mesh look-ahead stopped at every SET_RT, and with `DM_VK_PASS_KEEP` a mesh draw after one found no entry and was counted as a split. With the switch the look-ahead goes on past one of the same targets for draws whose task and mesh shaders write no memory and sample none of the pass's targets (such a SET_RT is where NVN games expect the pass's depth writes to be seen by texture reads, as the draw path's depth sampling rule takes it), and past one of other targets for draws that sample no texture (`vka_exec.c` `memu_rt_cross`). Thor Max, Kart Native 0.1.6, T30, Hold 60 fps, two races (2026-12-04): per frame 4 batches instead of 13, 1 split instead of 11, 14 compute barriers instead of 40, 161 full barriers instead of 171, about 106 target changes crossed; but still 112 render passes a frame (most of the 11 "splits" were passes that ended at that draw anyway, over other targets), the same GPU time (`DM_VK_GPUPROF`: 14.9 ms median, 17.9 p90, against 14.8 / 17.9), and slower: 53.2 fps at 1,450 draws against 55.5 (three 0.1.5 races agreed within 0.2), with frames over 30 ms 141 instead of 31 and the replay thread blocked over 10 ms in 134 long frames instead of 17 (open: on what; not a command buffer slot, the encoder or a new arena). No picture problem was reported.
 +- **Per-dispatch GPU time:** `DM_VK_GPUPROF_DISP=1` with `DM_VK_GPUPROF` ends every dispatch of the timed frame in a full barrier, so the `by compute shader` line times each shader. Thor Max, 0.1.6, 140 race frames (2026-12-04): about 100 dispatches a frame, 2.5 ms in all with the extra barriers. The costliest: `884e450372cf9ea3` (`DrivePassShaderDefault.sharcb#BAHS@0x98590`, workgroups 4x4x4, 2,304 bytes of shared memory) 0.58 ms a frame in one dispatch of 66 workgroups; `2a89b6d4df731b8d` (`#BAHS@0xaca28`, 64 threads, 49,152 bytes of shared memory: over the Adreno 740's 32 KiB, so in the shared memory spill buffer) 0.26 ms in 6.5 one-workgroup dispatches; then `8f3581eb40d8ce71`, `faf9f53026b7cc43` and `700fc07fb0982e08` (2,560 workgroups each) 0.06-0.09 ms each. Open: why `884e450372cf9ea3` costs 0.58 ms (its translated code, in the pack).
@@ -80,10 +81,10 @@ index 14a48f2..1a9bee8 100644
  
  In the order they block. Line numbers are those of `dm/gfx/vk_android/vka_tex.c` at ba792d46.
 diff --git a/dm/games/0400C3F00006E000/game.tsv b/dm/games/0400C3F00006E000/game.tsv
-index ec7d9aa..ebaedb6 100644
+index ec7d9aa..9a1eb06 100644
 --- a/dm/games/0400C3F00006E000/game.tsv
 +++ b/dm/games/0400C3F00006E000/game.tsv
-@@ -82,3 +82,21 @@ aspect	21:9
+@@ -82,3 +82,26 @@ aspect	21:9
  aspect	4:3
  aspect	10:9
  aspect	1:1
@@ -105,11 +106,26 @@ index ec7d9aa..ebaedb6 100644
 +option	DM_VK_ORDERED	Ordered tree culling (experimental)	Fixes trees that vanish for a frame now and then on Adreno by running one small compute shader in order. Costs well under 1 ms a frame	live
 +# Experimental, off by default (vka_tex.c vka_tex_desc_get): the descriptor memo, a CPU saving in the draw path (README.md "Kart Native on the AYN Thor Max")
 +option	DM_VK_DESC_MEMO	Faster texture binding (experimental)	Reuses each texture's descriptor from earlier draws instead of looking it up again, which saves CPU time every frame. Turn off if any texture looks wrong	live
++# Experimental, off by default (vka_driver.c turnip_mode): Turnip's render mode for this game, Orbitals' sysmem finding on the same Thor (README.md "Kart Native on the AYN Thor Max")
++option	DM_VK_TU_SYSMEM	Render straight to memory (Turnip, experimental)	Turnip draws every pass directly to memory instead of in tiles, which skips the extra geometry pass tiles need. Can be faster in geometry-heavy scenes. Turnip only, next start	restart
++option	DM_VK_TU_PROFILED	Pick render mode by timing (Turnip, experimental)	Turnip times each pass both ways and keeps the faster one. Turnip only, next start; Render straight to memory wins over it	restart
++# Experimental, off by default (vka_tex.c vka_barrier_stages_at, from Banana Native 521f8df3): pass ends, dispatch settles and clears wait only on the stages that wrote
++option	DM_VK_BAR_SCOPED	Lighter GPU barriers (experimental)	The GPU waits only on the work that matters between passes instead of on everything, so fewer caches are flushed. Turn off if anything flickers	live
 diff --git a/dm/gfx/vk_android/vka.h b/dm/gfx/vk_android/vka.h
-index e64b279..ec727a3 100644
+index e64b279..0906606 100644
 --- a/dm/gfx/vk_android/vka.h
 +++ b/dm/gfx/vk_android/vka.h
-@@ -465,6 +465,10 @@ void vka_tex_id_peek(int id, char *b, size_t n);   // the same with its storage
+@@ -408,6 +408,9 @@ VkDescriptorSetLayout vka_bindless_layout(void);
+ void vka_barrier_at(VkCommandBuffer cb, const char *file, int line);   // a full memory barrier (the replay orders every transfer op after the previous one)
+ void vka_xp_ts(VkCommandBuffer cb, int site);   // DM_VK_XP_TS experiment (vka_tex.c)
+ #define vka_barrier(cb) vka_barrier_at(cb, __FILE_NAME__, __LINE__)   // the site names the step that ends there in DM_VK_GPUPROF's report (vka_gprof.c)
++int vka_bar_scoped(void);   // (Kart Native) DM_VK_BAR_SCOPED (vka_tex.c): a full barrier unless on
++void vka_barrier_stages_at(VkCommandBuffer cb, VkPipelineStageFlags src, VkAccessFlags src_acc, VkPipelineStageFlags dst, VkAccessFlags dst_acc, const char *file, int line);
++#define vka_barrier_stages(cb, s, sa, d, da) vka_barrier_stages_at(cb, s, sa, d, da, __FILE_NAME__, __LINE__)
+ // The barrier a dispatch leaves pending (vka_draw.c vka_dispatch, "Dispatch order"): NVN orders one dispatch against the next only through the game's own barriers, so the
+ // replay records the barrier after a dispatch only before other GPU work in the same command buffer (vka_disp_settle). Any full barrier recorded into it meanwhile settles it
+ extern _Atomic(VkCommandBuffer) vka_disp_pend;
+@@ -465,6 +468,10 @@ void vka_tex_id_peek(int id, char *b, size_t n);   // the same with its storage
  void vka_tex_feedback(vka_img *const *ims, const uint32_t *levels, int n);   // the open pass's attachments and their levels (n 0: none), for vka_tex_id_view
  int vka_tex_id_in_pass(int id);   // texture ID id's image is an attachment of the open pass (1 = colour, 2 = depth / stencil, 0 = neither)
  int vka_tex_id_in_pass_rec(int id, uint8_t dim);
@@ -120,7 +136,7 @@ index e64b279..ec727a3 100644
  int vka_tex_id_ds_planes(int id);   // vka_tex.c: the plane (vka_dsplanes.h) a texture ID of a depth / stencil image reads
  int vka_tex_id_target(int id);                      // the NVN target texture ID id stands for (its view's), -1 = not registered
  int vka_tex_id_can_cube(int id);                    // 1 when texture ID id's image (or registration) can form a Vulkan cube / cube-array view
-@@ -569,6 +573,8 @@ VkPipeline vka_gfx_pipeline(vka_shader *const sh[VKA_NSTAGE], const vka_layout *
+@@ -569,6 +576,8 @@ VkPipeline vka_gfx_pipeline(vka_shader *const sh[VKA_NSTAGE], const vka_layout *
  extern _Thread_local int vka_pso_wait;   // after vka_gfx_pipeline / vka_cs_pipeline_frame returned NULL: 1 when the pipeline is still being made in the background (the draw waits, no failure), 0 when it was refused
  VkPipeline vka_cs_pipeline(vka_shader *cs, const vka_layout *lay);
  VkPipeline vka_cs_pipeline_frame(vka_shader *cs, const vka_layout *lay);   // a dispatch's: VK_NULL_HANDLE while the asynchronous threads make it (DM_VK_CS_ASYNC), the dispatch then skipped
@@ -130,26 +146,38 @@ index e64b279..ec727a3 100644
  void vka_pso_save(int force);         // the VkPipelineCache and the prewarm list to the app's files (DM_TEMP): due DM_VK_PCACHE_SAVE_S after the last save, on the saver thread; force 1 = now, on the caller's; 2 = after a slow pipeline (due DM_VK_PCACHE_SAVE_SLOW_S)
  void vka_pso_waits(uint64_t *save_ns, uint64_t *pw_wait_ns);   // cumulative: time saving the cache (saver thread), the frame path's waits for a prewarm thread making the same pipeline
 diff --git a/dm/gfx/vk_android/vka_ctl.c b/dm/gfx/vk_android/vka_ctl.c
-index 5ddf910..7fef781 100644
+index 5ddf910..bda86a2 100644
 --- a/dm/gfx/vk_android/vka_ctl.c
 +++ b/dm/gfx/vk_android/vka_ctl.c
-@@ -67,9 +67,9 @@ static const char *const g_restart[] = {"DM_VK_VRS", "DM_VK_VALIDATE", "DM_VK_HO
-                                         "DM_VK_PSO_ASYNC", "DM_VK_SPV_OVERRIDE", "DM_VK_TL_HOST", "DM_VK_KGSL_PERF", NULL};
+@@ -64,12 +64,12 @@ double vka_env_slow(vka_envc *c, const char *key, double def) {
+ static const char *const g_restart[] = {"DM_VK_VRS", "DM_VK_VALIDATE", "DM_VK_HOSTMEM", "DM_VK_OBJCOUNT", "DM_VK_DRIVER", "DM_VK_HOOKDIR", "DM_VK_PLACED", "DM_VK_PREFAULT", "DM_VK_PCACHE", "DM_VK_GUEST_FPCR", "DM_VK_SHLIB", "DM_VK_SHLIB_CHECK", "DM_VK_GS_CLAIM", "DM_VK_GS_FILL", "DM_VK_SUBGROUP_PIN", "DM_VK_GPL", "DM_VK_MESH", "DM_VK_SUBGROUP_GS", "DM_VK_SHUFFLE_LDS", "DM_VK_ONE_LANE", "DM_VK_ONE_LANE_BASE", "DM_VK_ADPF", "DM_VK_ADPF_PIPELINE", "DM_VK_NANSCAN",
+                                         "DM_VK_NANSCAN_STEP", "DM_VK_NANSCAN_DRAWS", "DM_VK_NANSCAN_SERIAL", "DM_VK_NANSCAN_FS", "DM_VK_WORKER",
+                                         "DM_VK_WORKER_FRAMES", "DM_VK_TEST_HANG", "DM_LSFG_DLL", "DM_FPS", "NXHOST_VK_SELFTEST", "DM_CTL", "DM_VK_PREWARM", "DM_VK_PREWARM_MAX", "DM_VK_PREWARM_FILE", "DM_VK_LC_GLOBAL",
+-                                        "DM_VK_PSO_ASYNC", "DM_VK_SPV_OVERRIDE", "DM_VK_TL_HOST", "DM_VK_KGSL_PERF", NULL};
++                                        "DM_VK_PSO_ASYNC", "DM_VK_SPV_OVERRIDE", "DM_VK_TL_HOST", "DM_VK_KGSL_PERF", "DM_VK_TU_SYSMEM", "DM_VK_TU_PROFILED", NULL};
  // Switches the replay reads again after a change (VKA_ENV, or at use); a table, so the log line can say which kind a key is
  static const char *const g_live[] = {"DM_VK_DRAW", "DM_VK_VRS_COARSE", "DM_VK_VRS_RATE", "DM_VK_VRS_PASSES", "DM_VK_STATS", "DM_VK_HANG_S", "DM_VK_HANG_EXIT", "DM_VK_FRAME_RATE", "DM_VK_FRAME_RATE_HOLD", "DM_VK_PCACHE_SAVE_S", "DM_VK_GPL_GIVEUP", "DM_VK_GPL_PROBE", "DM_VK_PREWARM_KEEP", "DM_VK_PRETRANSFORM", "DM_VK_FSR", "DM_VK_FSR_SHARP", "DM_VK_TEX_TRACK",
 -                                     "DM_VK_CHUNK", "DM_VK_PASS_CLEARS", "DM_VK_PASS_KEEP", "DM_VK_DYN_FILTER", "DM_VK_PROF", "DM_VK_ROWS", "DM_VK_SYNCLOG", "DM_VK_UBWC", "DM_VK_IMG_UPGRADE", "DM_VK_DONE_LAST", "DM_VK_AFF_REPLAY", "DM_VK_AFF_ALL",
 +                                     "DM_VK_CHUNK", "DM_VK_PASS_CLEARS", "DM_VK_PASS_KEEP", "DM_VK_DYN_FILTER", "DM_VK_PROF", "DM_VK_ROWS", "DM_VK_SYNCLOG", "DM_VK_UBWC", "DM_VK_IMG_UPGRADE", "DM_VK_DONE_LAST", "DM_VK_AFF_REPLAY", "DM_VK_AFF_ALL", "DM_VK_AFF_ENC",
                                       "DM_VK_NANSCAN_DUMP", "DM_VK_TEX_STATS", "DM_VK_TEX_STATS_LINES", "DM_VK_TEX_STATS_DRAWS", "DM_VK_TEX_STATS_TABLE", "DM_VK_RT_LOG", "DM_VK_RT_LOG_LINES", "DM_VK_VB_FILTER", "DM_VK_ENC_BATCH", "DM_VK_ENC_SPIN", "DM_VK_BAR_KEEP", "DM_VK_DRV_MEMO", "DM_VK_PUSH_DELTA", "DM_VK_UPLOAD_MT", "DM_VK_UPLOAD_MT_MIN",
 -                                     "DM_LSFG", "DM_LSFG_MULT", "DM_LSFG_TARGET", "DM_LSFG_FLOW", "DM_VK_DISPATCH_ORDER",
-+                                     "DM_LSFG", "DM_LSFG_MULT", "DM_LSFG_TARGET", "DM_LSFG_FLOW", "DM_VK_DISPATCH_ORDER", "DM_VK_ORDERED", "DM_VK_ORDERED_MAX", "DM_VK_MESH_EMU_RT", "DM_VK_MESH_EMU_RT_OTHER", "DM_VK_GPUPROF_DISP", "DM_VK_DESC_MEMO",
++                                     "DM_LSFG", "DM_LSFG_MULT", "DM_LSFG_TARGET", "DM_LSFG_FLOW", "DM_VK_DISPATCH_ORDER", "DM_VK_ORDERED", "DM_VK_ORDERED_MAX", "DM_VK_MESH_EMU_RT", "DM_VK_MESH_EMU_RT_OTHER", "DM_VK_GPUPROF_DISP", "DM_VK_DESC_MEMO", "DM_VK_BAR_SCOPED",
                                       "DM_VK_NDSR", "DM_VK_NDSR_SHARP", "DM_VK_NDSR_INPUT", "DM_VK_PRESENT_NEAREST", "DM_VK_PRESENT_SCALE", NULL};   // (the Upscaler: the in-game panel sends the first, second and fourth; Screen scaling the last)
  static int in(const char *const *t, const char *k) { for (; *t; t++) if (!strcmp(*t, k)) return 1; return 0; }
  
 diff --git a/dm/gfx/vk_android/vka_draw.c b/dm/gfx/vk_android/vka_draw.c
-index e453328..7e96891 100644
+index e453328..648af7b 100644
 --- a/dm/gfx/vk_android/vka_draw.c
 +++ b/dm/gfx/vk_android/vka_draw.c
-@@ -322,6 +322,7 @@ static int rt_same(const p_set_rt *a, int ha, const p_set_rt *b, int hb) {
+@@ -244,6 +244,7 @@ static void ub_flush(void) {
+     if (!UB.n) return;
+     int n = UB.n; UB.n = 0; UB.m_valid = 0;
+     uint64_t last_d = 0, last_n = 0;
++    if (vka_bar_scoped()) vka_barrier(g_cb);   // (Kart Native) the pass end's barrier was scoped: every earlier read and write of these bytes first
+     vka_rw_pre(g_cb);
+     for (int i = 0; i < n; i++) {
+         uint64_t dst = UB.e[i].dst, sz = UB.e[i].n; const uint8_t *data = UB.e[i].data;
+@@ -322,6 +323,7 @@ static int rt_same(const p_set_rt *a, int ha, const p_set_rt *b, int hb) {
      }
      return 1;
  }
@@ -157,7 +185,22 @@ index e453328..7e96891 100644
  // ---------- Classic render passes (DM_VK_CLASSIC_RP) ----------
  // The game's passes as VkRenderPass objects begun with an imageless VkFramebuffer instead of dynamic rendering. Qualcomm's driver (Adreno 740, 512.863) spends 13 us of
  // CPU in a vkCmdBeginRendering + vkCmdEndRendering pair at the least and ~40 us in Donkey Kong Bananza's level (a quarter of the encoder thread, with ~110 passes a frame);
-@@ -1390,6 +1391,22 @@ static void spill_dispatch(uint32_t x, uint32_t y, uint32_t z, uint64_t ns) {
+@@ -480,7 +482,13 @@ void vka_rp_end(void) {
+     g_zlog_pass = 0;
+     vka_oq_pass_end();   // an occlusion query active in the pass ends inside it
+     if (R.classic) vk.vkCmdEndRenderPass(g_cb); else vk.vkCmdEndRendering(g_cb);
+-    vka_barrier(g_cb);   // the pass's writes before whatever reads them next (copies, the present, the next pass's samples)
++    {   // the pass's writes before whatever reads them next (copies, the present, the next pass's samples); with DM_VK_BAR_SCOPED (Kart Native, from Banana Native 521f8df3) only
++        // the stages that wrote: colour output, the depth tests when the pass has depth or stencil, every graphics stage when a draw stored to memory (vka_tex.c vka_barrier_stages_at)
++        VkPipelineStageFlags src = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT; VkAccessFlags acc = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
++        if (R.df || R.sf) { src |= VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT; acc |= VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT; }
++        if (R.swrite) { src |= VK_PIPELINE_STAGE_ALL_GRAPHICS_BIT; acc |= VK_ACCESS_SHADER_WRITE_BIT; }
++        vka_barrier_stages(g_cb, src, acc, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT);
++    }
+     vka_fgui_pass_end(g_cb);   // the pre-UI / UI layer snapshots at their passes' ends (vka_fgui.c)
+     vka_xp_ts(g_cb, 1);
+     bcrt_flush();        // block-compressed targets drawn through shadows: their blocks back (bcrt_attach)
+@@ -1390,6 +1398,22 @@ static void spill_dispatch(uint32_t x, uint32_t y, uint32_t z, uint64_t ns) {
      #undef PART
      #undef MIN
  }
@@ -180,15 +223,37 @@ index e453328..7e96891 100644
  static int gmem_log(VkDescriptorBufferInfo *bi) {
      if (vka_tex_gml_take(bi)) return 1;   // read when the submission is done: the textures over the pages its stores wrote are uploaded again
      size_t n = vka_gml_bytes(vka_shader_lib_differs());   // (none free: a cleared one nobody reads, of the playing library's format, vka_gml.h)
-@@ -1431,6 +1448,7 @@ static inline uint64_t cntvct(void) { uint64_t v; __asm__ volatile("mrs %0, cntv
+@@ -1431,19 +1455,22 @@ static inline uint64_t cntvct(void) { uint64_t v; __asm__ volatile("mrs %0, cntv
  // ---------- Set 0 from the walk ----------
  typedef struct { VkWriteDescriptorSet w[512]; VkDescriptorBufferInfo bi[512]; VkDescriptorImageInfo ii[512]; VkBufferView bv[512]; uint64_t ad[512]; uint8_t dim[512]; uint32_t n; } writes_t;   // ad: a guest buffer's address (0 = other); dim: the shape the shader declares (set_no_nulls)
  static writes_t g_w;
 +static uint64_t g_dsc_look, g_dsc_hit;   // (Kart Native) sampled texture bindings the descriptor memo was asked for / answered (DM_VK_DESC_MEMO; the descriptors line)
  // A texture or image read by a shader that declares it in another numeric class (float / uint / sint) than the view the game binds: logged once per shader, stage and binding
  // (the first 64), with the texture. Such a binding is read through a view of the shader's class of the same texel size (vka_tex.c class_twin) unless its module is retyped
++// (Kart Native, from Banana Native 5c91bda3 + 03f29ab4, mleo2003) Only mismatches are kept (seen, at most 64), so a lookup walks no more than the ones logged, and nothing is
++// looked up once 64 are logged. The texture's class comes from vka_tex_id_class_rec's cache. The table used to take every key, matching ones too: MKW logs no mismatch, so it
++// filled, and every key not in it then walked all 4096 slots on each texture binding of each draw, a quarter of the replay thread's CPU on the Thor (simpleperf, race 1,
++// 2 Dec 2026: 30 % of the samples in libnxhost on vk-replay, at this loop; replay CPU 19.4 -> 17.7 ms a frame median over a Mushroom Cup)
  static void class_note(const vka_shader *sh, int st, const vka_res *r, int tid, int storage) {
-@@ -1493,6 +1511,21 @@ static int stage_writes(const vka_dstate *d, int st, const vka_shader *sh, const
+-    static uint64_t seen[4096]; static int nlog;
+-    int want = r->dim & DMSH_VK_DIM_SINT ? 2 : r->dim & DMSH_VK_DIM_UINT ? 1 : 0;
+-    uint64_t h = (sh->key ^ (uint64_t)st << 56 ^ (uint64_t)r->binding << 40 ^ (uint64_t)want << 38) | 1;
+-    uint32_t s = (uint32_t)(h * 0x9e3779b97f4a7c15ull >> 52);
+-    for (uint32_t n = 0; n < 4096; n++, s = (s + 1) & 4095) { if (seen[s] == h) return; if (!seen[s]) break; }
++    static uint64_t seen[64]; static int nlog;
+     if (nlog >= 64) return;
+-    seen[s] = h;
++    int want = r->dim & DMSH_VK_DIM_SINT ? 2 : r->dim & DMSH_VK_DIM_UINT ? 1 : 0;
+     int have = vka_tex_id_class_rec(tid);
+     if (have == want) return;
+-    nlog++;
++    uint64_t h = sh->key ^ (uint64_t)st << 56 ^ (uint64_t)r->binding << 40 ^ (uint64_t)want << 38;
++    for (int i = 0; i < nlog; i++) if (seen[i] == h) return;
++    seen[nlog++] = h;
+     static const char *cn[3] = {"float", "uint", "sint"}; char why[320]; vka_tex_id_desc(tid, why, sizeof why);
+     VLOG("class: shader %016llx stage %d binding %u declares a %s %s, texture ID %d is %s (%s)", (unsigned long long)sh->key, st, r->binding, cn[want], storage ? "image" : "texture", tid, cn[have], why);
+ }
+@@ -1493,6 +1520,21 @@ static int stage_writes(const vka_dstate *d, int st, const vka_shader *sh, const
          case VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER: case VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE: case VK_DESCRIPTOR_TYPE_SAMPLER: case VK_DESCRIPTOR_TYPE_STORAGE_IMAGE: {
              int storage = r[i].desc == VK_DESCRIPTOR_TYPE_STORAGE_IMAGE; uint64_t ti_ = g_prof ? cntvct() : 0;
              VkImageView v = VK_NULL_HANDLE; VkSampler s = VK_NULL_HANDLE; VkImageLayout lay = VK_IMAGE_LAYOUT_GENERAL;
@@ -210,7 +275,7 @@ index e453328..7e96891 100644
              if (r[i].desc != VK_DESCRIPTOR_TYPE_SAMPLER) {
                  int tid = r[i].what == VKA_R_TEX || r[i].what == VKA_R_IMG ? r[i].tid : 0;
                  if (tid && vka_tex_id_is_buffer(tid)) {   // a buffer texture read as an image: its copy (vka_tbuf.c, made in make_images); as a storage image, not done
-@@ -1501,7 +1534,8 @@ static int stage_writes(const vka_dstate *d, int st, const vka_shader *sh, const
+@@ -1501,7 +1543,8 @@ static int stage_writes(const vka_dstate *d, int st, const vka_shader *sh, const
                      if (!v && !V.null_desc) v = placeholder(r[i].dim, storage);
                      if (!v && !V.null_desc) { VRED_ONCE("an unbound image of shape %#x and no null descriptors: the draw is skipped", r[i].dim); g_skip_dev[VKS_FEATURE]++; return 0; }
                      tid = 0;
@@ -220,7 +285,7 @@ index e453328..7e96891 100644
                  if (tid && v) class_note(sh, st, &r[i], tid, storage);
                  if (tid && st == 1) vka_fgui_tex(sh->key, tid);   // the UI composite's layer
                  if (tid) tex_peek(sh->key, st, &r[i], v, storage);
-@@ -1518,8 +1552,10 @@ static int stage_writes(const vka_dstate *d, int st, const vka_shader *sh, const
+@@ -1518,8 +1561,10 @@ static int stage_writes(const vka_dstate *d, int st, const vka_shader *sh, const
              }
              if (r[i].desc == VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER || r[i].desc == VK_DESCRIPTOR_TYPE_SAMPLER) {
                  s = r[i].sid ? vka_samp_id_rec(r[i].sid) : VK_NULL_HANDLE;
@@ -231,7 +296,7 @@ index e453328..7e96891 100644
              *ii = (VkDescriptorImageInfo){s, v, lay};
              w->pImageInfo = ii; if (g_prof) { g_ps[4] += cntvct() - ti_; g_ps[5]++; }
              break; }
-@@ -1584,13 +1620,14 @@ static struct { uint64_t *w; size_t n, cap; } g_pd[2];
+@@ -1584,13 +1629,14 @@ static struct { uint64_t *w; size_t n, cap; } g_pd[2];
  static uint64_t g_pd_skip, g_pd_push, g_pd_skip_all, g_pd_push_all, g_pd_delta_w, g_pd_delta_all;
  // The replay statistics' line: driver segments bound again (DM_VK_DRV_MEMO) and pushes skipped (DM_VK_PUSH_DEDUP) since the last line
  void vka_drv_memo_stats(char *b, size_t n) {
@@ -250,7 +315,17 @@ index e453328..7e96891 100644
      g_pd_delta_w = g_pd_delta_all = 0;
  }
  static VkWriteDescriptorSet g_dw[512]; static uint32_t g_dwn;   // the writes that changed (push_same returns 2)
-@@ -3501,10 +3538,13 @@ void vka_dispatch(vka_dstate *d, const p_dispatch *dp) {
+@@ -3223,7 +3269,8 @@ static uint64_t g_disp_settled, g_disp_saved;   // pending barriers recorded lat
+ uint64_t vka_disp_cleared;   // pending barriers a full barrier settled (vka_barrier_at), vka_disp_settle's own included
+ void vka_disp_settle(VkCommandBuffer cb) {
+     if (!cb || atomic_load_explicit(&vka_disp_pend, memory_order_relaxed) != cb) return;
+-    g_disp_settled++; vka_barrier(cb);   // (clears vka_disp_pend)
++    g_disp_settled++;   // (clears vka_disp_pend; with DM_VK_BAR_SCOPED from compute shader stores only, vka_tex.c vka_barrier_stages_at)
++    vka_barrier_stages(cb, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_ACCESS_SHADER_WRITE_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT);
+ }
+ // The census: dispatches by shader key and the game's call site (p_dispatch.caller, a module offset), so a log says whose work a frame's dispatches are
+ int vka_mod_off(uint64_t addr, const char **name, uint64_t *off);   // vka_mem.c
+@@ -3501,10 +3548,13 @@ void vka_dispatch(vka_dstate *d, const p_dispatch *dp) {
      if (dp->ind) vk.vkCmdDispatchIndirect(g_cb, ib, io);
      else if (dp->x > 0 && dp->y > 0 && dp->z > 0) {
          if (sb && (uint64_t)dp->x * dp->y * dp->z > ns) spill_dispatch((uint32_t)dp->x, (uint32_t)dp->y, (uint32_t)dp->z, ns);
@@ -265,11 +340,108 @@ index e453328..7e96891 100644
      else {   // "Dispatch order": recorded before the next GPU work that is not a dispatch, unless a barrier comes first
          VkCommandBuffer was = atomic_exchange(&vka_disp_pend, g_cb);
          if (was == g_cb) g_disp_saved++;   // the one the dispatch before this one left: never recorded
+diff --git a/dm/gfx/vk_android/vka_driver.c b/dm/gfx/vk_android/vka_driver.c
+index 920d425..698ffa7 100644
+--- a/dm/gfx/vk_android/vka_driver.c
++++ b/dm/gfx/vk_android/vka_driver.c
+@@ -101,8 +101,23 @@ static void ubwc_hint(void) {
+ }
+ // The game profile's turnip_env (dm/games/README.md): Turnip's own variables for this game, NAME=value words set before the driver reads them at its first device;
+ // a name the environment sets (env.txt, the game's lines) keeps the environment's value
+-static char g_tenv_note[300];
++static char g_tenv_note[300], g_tmode_note[200];
++// (Kart Native) Turnip's render mode as game options (restart: Turnip reads its variables at its first device): DM_VK_TU_SYSMEM=1 sets TU_DEBUG=sysmem (every pass rendered
++// straight to memory, no binning pass: docs/reference/rendering.md "A vertex-heavy depth prepass in GMEM on Turnip"), DM_VK_TU_PROFILED=1 sets TU_AUTOTUNE_ALGO=profiled
++// (Turnip times each pass in both modes and keeps the faster). A TU_DEBUG or TU_AUTOTUNE_ALGO of the player's own wins; only Mesa reads them
++static void turnip_mode(void) {
++    const char *s = getenv("DM_VK_TU_SYSMEM"), *p = getenv("DM_VK_TU_PROFILED"); size_t o = 0;
++    if (s && atoi(s) > 0) {
++        int kept = getenv("TU_DEBUG") != NULL; if (!kept) setenv("TU_DEBUG", "sysmem", 0);
++        o += (size_t)snprintf(g_tmode_note + o, sizeof g_tmode_note - o, "Turnip render mode (DM_VK_TU_SYSMEM): TU_DEBUG=%s%s", getenv("TU_DEBUG"), kept ? " (the environment's, kept)" : "");
++    }
++    if (p && atoi(p) > 0 && o < sizeof g_tmode_note) {
++        int kept = getenv("TU_AUTOTUNE_ALGO") != NULL; if (!kept) setenv("TU_AUTOTUNE_ALGO", "profiled", 0);
++        snprintf(g_tmode_note + o, sizeof g_tmode_note - o, "%sTU_AUTOTUNE_ALGO=%s (DM_VK_TU_PROFILED)%s", o ? "; " : "Turnip render mode: ", getenv("TU_AUTOTUNE_ALGO"), kept ? " (the environment's, kept)" : "");
++    }
++}
+ static void turnip_env(void) {
++    turnip_mode();
+     char w[256]; snprintf(w, sizeof w, "%s", DM_GAME_TURNIP_ENV); size_t o = 0;
+     for (char *sv, *t = strtok_r(w, " ", &sv); t; t = strtok_r(NULL, " ", &sv)) {
+         char *eq = strchr(t, '='); if (!eq) continue; *eq = 0;
+@@ -113,6 +128,7 @@ static void turnip_env(void) {
+ void vka_driver_notes(void) {   // at device creation, once the log is open
+     if (g_ubwc_note[0]) { VLOG("%s", g_ubwc_note); g_ubwc_note[0] = 0; }
+     if (g_tenv_note[0]) { VLOG("%s", g_tenv_note); g_tenv_note[0] = 0; }
++    if (g_tmode_note[0]) { VLOG("%s", g_tmode_note); g_tmode_note[0] = 0; }
+ }
+ 
+ static void *driver_open(void) {
 diff --git a/dm/gfx/vk_android/vka_exec.c b/dm/gfx/vk_android/vka_exec.c
-index c421127..c6a490f 100644
+index c421127..c39af62 100644
 --- a/dm/gfx/vk_android/vka_exec.c
 +++ b/dm/gfx/vk_android/vka_exec.c
-@@ -1752,12 +1752,32 @@ int vka_qdx_args(uint64_t ind, VkBuffer *b, VkDeviceSize *o) {
+@@ -91,7 +91,7 @@ void mtl_set_depth_zero(int on) { g_depth_zero = on != 0; }
+ static void oq_stats(char *b, size_t n, double frames);   // (Occlusion queries)
+ // Replay statistics every 300 frames (DM_VK_STATS=0: none): what a frame costs the GPU in passes and barriers (each pass loads and stores its attachments on a tiler), and the
+ // CPU per draw (recording: mtl_sub_begin to vkEndCommandBuffer)
+-extern uint64_t vka_n_rp, vka_n_bar; static uint64_t g_n_ub, g_n_sub, g_rec_ns, g_n_pclear, g_n_chunks;
++extern uint64_t vka_n_rp, vka_n_bar, vka_n_sbar; static uint64_t g_n_ub, g_n_sub, g_rec_ns, g_n_pclear, g_n_chunks;
+ static _Atomic uint64_t g_fstart[64], g_fstart_f[64];   // when the replay began recording each frame's first submission (its number mod 64): the adaptive floor's spans
+ static uint64_t g_job_frame; static int g_job_frame_set;   // the frame of the submission the worker replays (vka_exec_sub_frame)
+ void vka_exec_sub_frame(uint64_t f) { g_job_frame = f; g_job_frame_set = 1; }
+@@ -126,12 +126,12 @@ void mtl_set_frame(uint64_t f) {
+     { if (atomic_load_explicit(&vka_synclog_n, memory_order_relaxed) > 0) VLOG("sync frame %llu begins at %.2f ms", (unsigned long long)f, (now_ns() % 1000000000000ull) / 1e6); }
+     skipwarn_frame(f);
+     { static int last; int v = VKA_ENV("DM_VK_QS_TRACE_DUMP", 0); if (v && v != last) vka_qtrace_dump(0); last = v; }   // diagnostic: the GPU-wait trace now, once per new value
+-    static uint64_t f0, d0, rp0, b0, ub0, s0, r0, o0, pc0, ch0;
++    static uint64_t f0, d0, rp0, b0, sb0, ub0, s0, r0, o0, pc0, ch0;
+     int on = VKA_ENV("DM_VK_STATS", 1) != 0;
+     if (on && f - f0 >= 300) {
+         double n = (double)(f - f0);
+-        if (f0) VLOG("replay up to frame %llu: per frame %.0f draws, %.0f render passes, %.0f clears / copies (%.0f in a pass), %.0f full barriers, %.0f inline uniform updates, %.1f submissions (%.1f parts); recording %.2f ms a frame (%.2f us a draw)",
+-                     (unsigned long long)f, (g_stat_draws - d0) / n, (vka_n_rp - rp0) / n, (g_stat_ops - o0) / n, (g_n_pclear - pc0) / n, (vka_n_bar - b0) / n, (g_n_ub - ub0) / n, (g_n_sub - s0) / n, (g_n_sub - s0 + g_n_chunks - ch0) / n, (g_rec_ns - r0) / n / 1e6,
++        if (f0) VLOG("replay up to frame %llu: per frame %.0f draws, %.0f render passes, %.0f clears / copies (%.0f in a pass), %.0f full barriers (%.0f scoped: DM_VK_BAR_SCOPED), %.0f inline uniform updates, %.1f submissions (%.1f parts); recording %.2f ms a frame (%.2f us a draw)",
++                     (unsigned long long)f, (g_stat_draws - d0) / n, (vka_n_rp - rp0) / n, (g_stat_ops - o0) / n, (g_n_pclear - pc0) / n, (vka_n_bar - b0) / n, (vka_n_sbar - sb0) / n, (g_n_ub - ub0) / n, (g_n_sub - s0) / n, (g_n_sub - s0 + g_n_chunks - ch0) / n, (g_rec_ns - r0) / n / 1e6,
+                      g_stat_draws > d0 ? (g_rec_ns - r0) / 1e3 / (double)(g_stat_draws - d0) : 0.0);
+         { char pb[600]; void vka_draw_prof(char *b, size_t n, double draws); vka_draw_prof(pb, sizeof pb, (double)(g_stat_draws - d0)); if (pb[0]) VLOG("draw path per draw (us): %s", pb);
+           vka_enc_stats(pb, sizeof pb, n); if (pb[0]) VLOG("%s", pb);
+@@ -145,7 +145,7 @@ void mtl_set_frame(uint64_t f) {
+           { void vka_memu_stop_stats(char *b, size_t n, double frames); vka_memu_stop_stats(pb, sizeof pb, n); if (pb[0]) VLOG("%s", pb); } }
+         { static uint64_t fc; if (f - fc >= 1800) { vka_disp_census(f); fc = f; } }   // (every 1,800 frames)
+         vka_dobj_census(f);   // DM_VK_DISP_OBJ (its own interval)
+-        f0 = f; d0 = g_stat_draws; rp0 = vka_n_rp; b0 = vka_n_bar; ub0 = g_n_ub; s0 = g_n_sub; r0 = g_rec_ns; o0 = g_stat_ops; pc0 = g_n_pclear; ch0 = g_n_chunks;
++        f0 = f; d0 = g_stat_draws; rp0 = vka_n_rp; b0 = vka_n_bar; sb0 = vka_n_sbar; ub0 = g_n_ub; s0 = g_n_sub; r0 = g_rec_ns; o0 = g_stat_ops; pc0 = g_n_pclear; ch0 = g_n_chunks;
+     }
+ }
+ uint64_t vka_frame(void) { return g_frame; }
+@@ -1068,9 +1068,11 @@ static int clear_in_pass(const vka_pclear *c) {
+ }
+ void vka_clear_outside(const vka_pclear *c) {
+     vka_img *im = c->im; VkClearValue val = c->out;
++    int transfer = c->whole;   // (a transfer clear, not a drawn rectangle: the scoped barrier's stage below)
+     if (c->ci >= 0) {
+         int is3d = im->d.target == NVN_TEXTURE_TARGET_3D, some = is3d && (c->l0 || c->nl < vka_img_slices(im, c->lv));   // some of a 3D texture's slices: through a 2D-array view of them
+-        if (c->whole && c->fmt == im->f.vk && !some) {
++        transfer = transfer && c->fmt == im->f.vk && !some;
++        if (transfer) {
+             VkImageSubresourceRange rg = {VK_IMAGE_ASPECT_COLOR_BIT, c->lv, 1, is3d ? 0 : c->l0, is3d ? 1 : c->nl};
+             vk.vkCmdClearColorImage(g_cb, im->img, VK_IMAGE_LAYOUT_GENERAL, &val.color, 1, &rg);
+         } else clear_rect(im, c->fmt, VK_IMAGE_ASPECT_COLOR_BIT, c->lv, c->l0, c->nl, c->rc, &val);
+@@ -1078,7 +1080,11 @@ void vka_clear_outside(const vka_pclear *c) {
+         if (c->whole) { VkImageSubresourceRange rg = {c->asp, c->lv, 1, c->l0, c->nl}; vk.vkCmdClearDepthStencilImage(g_cb, im->img, VK_IMAGE_LAYOUT_GENERAL, &val.depthStencil, 1, &rg); }
+         else clear_rect(im, im->f.vk, c->asp, c->lv, c->l0, c->nl, c->rc, &val);
+     }
+-    vka_barrier(g_cb);
++    // (Kart Native, from Banana Native 521f8df3) with DM_VK_BAR_SCOPED the barrier after the clear is from the stage that wrote it only (vka_tex.c vka_barrier_stages_at)
++    VkPipelineStageFlags stage = transfer ? VK_PIPELINE_STAGE_TRANSFER_BIT : c->ci >= 0 ? VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT
++                               : VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
++    VkAccessFlags access = transfer ? VK_ACCESS_TRANSFER_WRITE_BIT : c->ci >= 0 ? VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT : VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
++    vka_barrier_stages(g_cb, stage, access, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT);
+ }
+ static void clear_color(const p_clear_color *c) {
+     vka_rp_prep_clear(&S.rt, S.has_rt);
+@@ -1752,12 +1758,32 @@ int vka_qdx_args(uint64_t ind, VkBuffer *b, VkDeviceSize *o) {
  // stops there. A barrier the replay does not take inside the pass (a draw before it wrote memory, or no pass open) drops the entries past it (vka_memu_bar_met)
  // Why a look-ahead stopped (the replay statistics' "look-ahead stops" part): the record kind, by op; MEMU_STOP_LIMIT the batch's most draws (128, fewer after a batch outgrew the arena: vka_memu_batch_cap), _HOIST a draw past a barrier
  enum { MEMU_BEGIN, MEMU_ADD, MEMU_SETUP, MEMU_TASK, MEMU_DIST, MEMU_MESH, MEMU_END };
@@ -303,7 +475,7 @@ index c421127..c6a490f 100644
  static int memu_stop_kind(uint32_t op) {
      switch (op) {
      case OP_BARRIER: return MEMU_STOP_BARRIER;
-@@ -1774,7 +1794,7 @@ static int memu_stop_kind(uint32_t op) {
+@@ -1774,7 +1800,7 @@ static int memu_stop_kind(uint32_t op) {
  void vka_memu_stop_stats(char *b, size_t n, double frames) {
      static uint64_t s0[MEMU_STOP_N]; uint64_t t = 0; for (int i = 0; i < MEMU_STOP_N; i++) t += g_memu_stop[i] - s0[i];
      if (frames <= 0 || !t) { if (n) b[0] = 0; memcpy(s0, g_memu_stop, sizeof s0); return; }
@@ -312,7 +484,7 @@ index c421127..c6a490f 100644
      size_t o = (size_t)snprintf(b, n, "mesh look-ahead stops per frame:");
      for (int i = 0; i < MEMU_STOP_N && o < n; i++) if (g_memu_stop[i] != s0[i]) o += (size_t)snprintf(b + o, n - o, " %s %.1f,", nm[i], (g_memu_stop[i] - s0[i]) / frames);
      if (o < n && o && b[o - 1] == ',') b[o - 1] = 0;
-@@ -1793,7 +1813,7 @@ static int memu_allowed(uint32_t op) {
+@@ -1793,7 +1819,7 @@ static int memu_allowed(uint32_t op) {
  // One walk from record p; phase MEMU_ADD counts the mesh draws it hands over (the later walks meet the same ones in the same order, and pass over those MEMU_ADD did not
  // take); phase -1 only says whether there is one, without the state. Game barriers are crossed when memu_cross (counted: each draw's entry keeps how many it crossed)
  static int memu_walk(const uint8_t *p, int phase) {
@@ -321,7 +493,7 @@ index c421127..c6a490f 100644
      if (phase >= 0) memcpy(&g_memu_st, &S.d, sizeof g_memu_st);
      for (int guard = 0; guard < 200000; guard++) {
          op_hdr h; memcpy(&h, p, sizeof h); const void *a = p + 8;
-@@ -1801,12 +1821,13 @@ static int memu_walk(const uint8_t *p, int phase) {
+@@ -1801,12 +1827,13 @@ static int memu_walk(const uint8_t *p, int phase) {
          if (h.op == OP_JUMP) { memcpy(&p, a, 8); continue; }
          if (h.op == OP_CALL) { if (nret == 17) break; ret[nret++] = p + h.size; memcpy(&p, a, 8); continue; }
          if (h.op == OP_BARRIER && cross && h.size >= 8) { bars++; p += h.size; continue; }
@@ -336,7 +508,7 @@ index c421127..c6a490f 100644
                  n++; } }
          else if (h.op != OP_DRAW_IDX && phase >= 0) vka_state_op(&g_memu_st, h.op, a);
          p += h.size;
-@@ -1816,14 +1837,14 @@ static int memu_walk(const uint8_t *p, int phase) {
+@@ -1816,14 +1843,14 @@ static int memu_walk(const uint8_t *p, int phase) {
  }
  static void memu_scan(const uint8_t *p) {
      g_memu_cover = 1;
@@ -355,7 +527,7 @@ index c421127..c6a490f 100644
  }
  static void memu_before_draw(const uint8_t *p, const p_draw *d) {
      if (!vka_memu_on()) return;
-@@ -1851,7 +1872,10 @@ static int exec(const uint8_t *p, int depth) {   // 1: parked at a wait (g_pk ho
+@@ -1851,7 +1878,10 @@ static int exec(const uint8_t *p, int depth) {   // 1: parked at a wait (g_pk ho
          op_hdr h; memcpy(&h, p, sizeof h);
          const void *a = p + 8;
          if ((h.op == OP_DRAW || h.op == OP_DRAW_IDX) && h.size >= 8 && mdi_rest(h.op, a, h.size)) { p += h.size; continue; }
@@ -514,10 +686,36 @@ index 0d9a646..f257c46 100644
      __atomic_store_n(&g->p, p, __ATOMIC_RELEASE); __atomic_store_n(&g->busy, 0, __ATOMIC_RELEASE); pthread_cond_broadcast(&g_busy_cv);
      pthread_mutex_unlock(&g_mu);
 diff --git a/dm/gfx/vk_android/vka_tex.c b/dm/gfx/vk_android/vka_tex.c
-index 9e91d8e..c2bb402 100644
+index 9e91d8e..0b9a655 100644
 --- a/dm/gfx/vk_android/vka_tex.c
 +++ b/dm/gfx/vk_android/vka_tex.c
-@@ -3055,6 +3055,23 @@ int vka_tex_id_in_pass(int id) {
+@@ -163,6 +163,25 @@ void vka_barrier_at(VkCommandBuffer cb, const char *file, int line) {
+     if (vka_gp_active) vka_gp_mark(cb, file, line);
+     vka_xp_ts(cb, 8);
+ }
++// (Kart Native, from Banana Native 521f8df3, Wick3dPhant0m) Scoped barriers (DM_VK_BAR_SCOPED=1, live; off by default here, on upstream): a pass end, a dispatch settle and a
++// standalone clear depend only on the stages that wrote (colour output, depth tests, graphics shader stores, compute stores, transfers) instead of every stage, so the
++// driver flushes only those caches (on Turnip a barrier from colour output alone leaves the depth and shader caches as they are). A barrier that covers compute shader
++// stores to every read and write settles a dispatch's pending barrier as a full one does; any other leaves it pending
++uint64_t vka_n_sbar;   // scoped barriers recorded (vka_exec.c replay statistics)
++int vka_bar_scoped(void) { return VKA_ENV("DM_VK_BAR_SCOPED", 0) != 0; }
++void vka_barrier_stages_at(VkCommandBuffer cb, VkPipelineStageFlags src, VkAccessFlags src_acc, VkPipelineStageFlags dst, VkAccessFlags dst_acc, const char *file, int line) {
++    if (!vka_bar_scoped()) { vka_barrier_at(cb, file, line); return; }
++    vka_n_sbar++;
++    if ((src & VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT) && (src_acc & VK_ACCESS_SHADER_WRITE_BIT) &&
++        dst == VK_PIPELINE_STAGE_ALL_COMMANDS_BIT && (dst_acc & (VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT)) == (VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT)) {
++        extern uint64_t vka_disp_cleared; VkCommandBuffer p = cb;
++        if (cb && atomic_compare_exchange_strong(&vka_disp_pend, &p, VK_NULL_HANDLE)) vka_disp_cleared++;
++    }
++    VkMemoryBarrier mb = {VK_STRUCTURE_TYPE_MEMORY_BARRIER, .srcAccessMask = src_acc, .dstAccessMask = dst_acc};
++    vk.vkCmdPipelineBarrier(cb, src, dst, 0, 1, &mb, 0, NULL, 0, NULL);
++    if (vka_gp_active) vka_gp_mark(cb, file, line);
++    vka_xp_ts(cb, 8);
++}
+ void vka_img_barrier(VkCommandBuffer cb, VkImage img, VkImageAspectFlags aspect, VkImageLayout from, VkImageLayout to) {
+     VkImageMemoryBarrier b = {VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, .srcAccessMask = VK_ACCESS_MEMORY_WRITE_BIT, .dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT,
+         .oldLayout = from, .newLayout = to, .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, .image = img,
+@@ -3055,6 +3074,23 @@ int vka_tex_id_in_pass(int id) {
      pthread_mutex_unlock(&g_tmu);
      return r;
  }
@@ -541,7 +739,7 @@ index 9e91d8e..c2bb402 100644
  // The plane a texture ID of a depth / stencil image reads, as view_of picks its view's aspect: VKDS_STENCIL for a stencil-mode texture or view or an image without depth,
  // else VKDS_DEPTH; VKDS_BOTH when not known (vka_draw.c's pass feedback rule, vka_dsplanes.h)
  int vka_tex_id_ds_planes(int id) {
-@@ -3102,6 +3119,41 @@ int vka_tex_id_pending_rec(int id, uint8_t dim) {   // 0 at once when the memo h
+@@ -3102,6 +3138,41 @@ int vka_tex_id_pending_rec(int id, uint8_t dim) {   // 0 at once when the memo h
      if (id > 0 && id < (1 << 20) && VKA_ENV("DM_VK_TEX_MEMO", 1) && vm_hit(vm_slot(id, dim), id, dim)) return 0;
      return vka_tex_id_pending(id);
  }
@@ -640,10 +838,10 @@ index 57d5277..0ff3895 100644
  // ---------- Queue dependencies (vka_qsched.h), on the worker thread ----------
  uint64_t vka_rp_sub_commit_sig(uint64_t reserved, uint64_t signal);   // vka_exec.c
 diff --git a/docs/advanced_settings.tsv b/docs/advanced_settings.tsv
-index 6b7a570..85d223d 100644
+index 6b7a570..2cc03b8 100644
 --- a/docs/advanced_settings.tsv
 +++ b/docs/advanced_settings.tsv
-@@ -504,6 +504,8 @@ DM_VK_ADPF_PIPELINE	developer	Graphics			text			both
+@@ -504,10 +504,13 @@ DM_VK_ADPF_PIPELINE	developer	Graphics			text			both
  DM_VK_ADPF_SPAN	developer	Diagnostics			text			both							
  DM_VK_ADPF_SPAN_ANY	advanced	Performance	Keep GPU clock up		toggle			game		Game settings > Keep GPU clock up					
  DM_VK_AFF_ALL	developer	Diagnostics			text			both							
@@ -652,7 +850,12 @@ index 6b7a570..85d223d 100644
  DM_VK_AFF_REPLAY	developer	Diagnostics			text			both							
  DM_VK_BANDS	developer	Graphics			text			both							
  DM_VK_BAR_KEEP	developer	Diagnostics			text			both							
-@@ -523,6 +525,7 @@ DM_VK_CS_ASYNC	developer	Graphics			text			both
+ DM_VK_BAR_NARROW	developer	Graphics			text			both							
++DM_VK_BAR_SCOPED	developer	Graphics			text			both							
+ DM_VK_BC_RT	developer	Graphics			text			both							
+ DM_VK_BIGIMG_MB	developer	Diagnostics			text			both							
+ DM_VK_BIND_LOG	developer	Diagnostics			text			both							
+@@ -523,6 +526,7 @@ DM_VK_CS_ASYNC	developer	Graphics			text			both
  DM_VK_CS_SHARED_OVER	developer	Diagnostics			text			both							
  DM_VK_CS_WAIT_MS	developer	Graphics			text			both							
  DM_VK_DEPTH_BOUNDS	developer	Graphics			text			both							
@@ -660,7 +863,7 @@ index 6b7a570..85d223d 100644
  DM_VK_DEVICE_FAULT	developer	Graphics			text			both							
  DM_VK_DISPATCH_LOG	developer	Diagnostics			text			both							
  DM_VK_DISPATCH_ORDER	developer	Graphics			text			both							
-@@ -578,6 +581,7 @@ DM_VK_GPL	developer	Graphics			text			both
+@@ -578,6 +582,7 @@ DM_VK_GPL	developer	Graphics			text			both
  DM_VK_GPL_GIVEUP	developer	Graphics			text			both							
  DM_VK_GPL_PROBE	developer	Diagnostics			text			both							
  DM_VK_GPUPROF	developer	Diagnostics			text			both							
@@ -668,7 +871,7 @@ index 6b7a570..85d223d 100644
  DM_VK_GPUPROF_LIST	developer	Diagnostics			text			both							
  DM_VK_GPUPROF_PSTATS	developer	Diagnostics			text			both							
  DM_VK_GPUPROF_SPLIT	developer	Diagnostics			text			both							
-@@ -655,6 +659,8 @@ DM_VK_MESH_EMU_BAR	developer	Graphics			text			both
+@@ -655,6 +660,8 @@ DM_VK_MESH_EMU_BAR	developer	Graphics			text			both
  DM_VK_MESH_EMU_BATCH	developer	Graphics			text			both							
  DM_VK_MESH_EMU_MB	developer	Graphics			text			both							
  DM_VK_MESH_EMU_RESET	developer	Graphics			text			both							
@@ -677,7 +880,7 @@ index 6b7a570..85d223d 100644
  DM_VK_MESH_IND	developer	Graphics			text			both							
  DM_VK_MESH_LOG	developer	Diagnostics			text			both							
  DM_VK_MESH_PREPASS_DEPTH	developer	Graphics			text			both							
-@@ -680,6 +686,9 @@ DM_VK_OCCLUSION	developer	Graphics			text			both
+@@ -680,6 +687,9 @@ DM_VK_OCCLUSION	developer	Graphics			text			both
  DM_VK_ONE_LANE	developer	Graphics			text		The game profile's one-lane shaders with Qualcomm's driver, none with others	both							
  DM_VK_ONE_LANE_BASE	developer	Graphics			text			both							
  DM_VK_OQ_SPLIT_PASS	developer	Diagnostics			text		1 with Qualcomm's driver when the game profile asks for it, 0 otherwise	both							
@@ -687,6 +890,15 @@ index 6b7a570..85d223d 100644
  DM_VK_OVERLAY	developer	Graphics			text			both							
  DM_VK_PACE_LOG	developer	Diagnostics			text			both							
  DM_VK_PACE_PROF	developer	Diagnostics			text			both							
+@@ -812,6 +822,8 @@ DM_VK_TL_POLL	developer	Diagnostics			text			both
+ DM_VK_TSCAL	developer	Diagnostics			text			both							
+ DM_VK_TS_LOG	developer	Diagnostics			text			both							
+ DM_VK_TS_TICK	developer	Graphics			text			both							
++DM_VK_TU_PROFILED	developer	Graphics			text			both							
++DM_VK_TU_SYSMEM	developer	Graphics			text			both							
+ DM_VK_TU_UBWC_HINT	developer	Graphics			text			both							
+ DM_VK_UBWC	developer	Graphics			text			both							
+ DM_VK_UB_DEFER	developer	Graphics			text			both							
 diff --git a/docs/agents/game-patches.md b/docs/agents/game-patches.md
 index ecf23d0..8b4cde8 100644
 --- a/docs/agents/game-patches.md
@@ -708,10 +920,10 @@ index ecf23d0..8b4cde8 100644
  | `android_window original` | [Mario Tennis Fever](../../dm/games/0400D4201C6EA000/README.md) | `game`, at goal | a game with graphics_scale rows whose start is not Phone 1080p keeps that start as its default (Mario Tennis Fever: console scale 1, 2048x1152), so adding the rows changes no player's picture |
  | `av1_decoder dav1d` | [Fire Emblem Fortune's Weave](../../dm/games/04007EF01F8AE000/README.md) | `game` → `host`, gap | the default decoder drops frames of this game's movies on the phone; frame-parallel dav1d for every game once it is checked on the other games' movies |
 diff --git a/docs/env_switches.tsv b/docs/env_switches.tsv
-index 3f4b098..cbc1ef6 100644
+index 3f4b098..f58ce5e 100644
 --- a/docs/env_switches.tsv
 +++ b/docs/env_switches.tsv
-@@ -502,6 +502,8 @@ DM_VK_ADPF_PIPELINE	switch	`0` (Android, restart, default 1) the ADPF session is
+@@ -502,10 +502,13 @@ DM_VK_ADPF_PIPELINE	switch	`0` (Android, restart, default 1) the ADPF session is
  DM_VK_ADPF_SPAN	diagnostic	`=<p>` (Android, live; unset: 100 when the ADPF session is the GPU clock floor, or with `DM_VK_ADPF_SPAN_ANY=1` when any floor is on (the queue hint, KGSL or ADPF); else 0): ADPF reports each frame's span (recording start to the GPU end of its last submission) against p % of the game's shortest period (`DM_VK_GPU_FLOOR_PERIOD`) instead of the period against the period; `0` the old reports; set, it wins over `DM_VK_ADPF_SPAN_ANY`
  DM_VK_ADPF_SPAN_ANY	switch	`1` (Android, live, default 0; Game settings › Keep GPU clock up) the ADPF reports carry the frame's span against the game's shortest period (`DM_VK_ADPF_SPAN` 100) with any GPU clock floor on, not only the ADPF one: keeps a host-DCVS Adreno's GPU cap from walking down in a menu (a game stuck at 20 fps after it), at the cost of a higher GPU clock in menus for every game (heat) ([frame-rate.md](reference/frame-rate.md#the-gpu-stays-at-a-low-clock-after-a-menu-the-systems-cap-moved-by-the-adpf-reports-android))
  DM_VK_AFF_ALL	diagnostic	`=<mask>` (Android, live, 0 = untouched) sets the CPU affinity of every thread of the process to that CPU bit mask when the value changes (`sched_setaffinity`); logs the thread count
@@ -720,7 +932,12 @@ index 3f4b098..cbc1ef6 100644
  DM_VK_AFF_REPLAY	diagnostic	`=<mask>` (Android, live, 0 = untouched) sets the replay worker thread's CPU affinity to that CPU bit mask when the value changes
  DM_VK_BANDS	switch	`0` (Android, live: the next re-upload, 1) a tracked block-linear 2D texture whose storage the CPU wrote is re-uploaded whole instead of only the bands (one row of block rows, a range of its storage) with a written page (`vka_tex.c` `upload_bands_tracked`)
  DM_VK_BAR_KEEP	diagnostic	`1` (Android, live, off): a game barrier inside an open draw pass is taken inside the pass when no draw of the pass wrote memory (later draws that write memory, read the texture pool or sample an attachment of the pass end it); `0` ends the pass at every barrier. Off until phone-checked
-@@ -521,6 +523,7 @@ DM_VK_CS_ASYNC	switch	`0` (Android, live, 1; only with `DM_VK_PSO_ASYNC` threads
+ DM_VK_BAR_NARROW	switch	`0` (Android, live) records every game barrier outside a draw pass as a full barrier at once, as before 2026-11-10; default `1`: a game barrier with only dispatches since the last full barrier waits for the next command, and becomes a compute-to-compute barrier before a dispatch, or a compute-to-everything one before other work (docs/reference/rendering.md "A full barrier between the game's compute dispatches")
++DM_VK_BAR_SCOPED	switch	`1` (Android, live; Kart Native, off by default, from Banana Native 521f8df3 where it is on) pass ends, dispatch settles and standalone clears take a barrier from the stages that wrote (colour output, depth tests, graphics or compute shader stores, transfers) to every stage instead of a full one; an inline uniform copy after one takes a full barrier first (`vka_tex.c` `vka_barrier_stages_at`); the replay line counts them
+ DM_VK_BC_RT	switch	`0` (Android, live, 1) a block-compressed texture drawn into through an uncompressed view of its blocks (a GPU block encoder) is not drawn into, as before, instead of through an uncompressed shadow copied into it after the pass
+ DM_VK_BIGIMG_MB	diagnostic	`=<MiB>` (Android, default 64) logs a `large image:` line (texture serial, size, format, flags, pool) for each image whose memory is at least that size, the first 32; for those images also their first GPU write (frame and site), the other textures found over their storage, and a `ctl: large images the GPU has not written` line with the stats (the largest 8, with the draws that sampled them and what lies over their storage)
+ DM_VK_BIND_LOG	diagnostic	`=<hex key>[,…]` (Android, read at each dispatch) logs the binding records of those compute shaders' dispatches (the first 12 in all): each binding's kind, descriptor type, shape, texture ID with its texture, or buffer address and size
+@@ -521,6 +524,7 @@ DM_VK_CS_ASYNC	switch	`0` (Android, live, 1; only with `DM_VK_PSO_ASYNC` threads
  DM_VK_CS_SHARED_OVER	diagnostic	`1` (Android, live, off) makes compute programs whose shared memory exceeds the device's `maxComputeSharedMemorySize` anyway (by default they are not made and their dispatches are skipped); an A/B
  DM_VK_CS_WAIT_MS	switch	`=<ms>` (Android, live, 150; `0` no wait; only with `DM_VK_CS_ASYNC`) how long a dispatch waits for a compute pipeline that neither the map nor the pipeline cache has before it is skipped: the compile starts at once on a thread of its own (`vk-cswait`, outside the asynchronous queue and its gate, one at a time), and one made in time is dispatched, so a short compile costs a short frame instead of a lost dispatch (work the game does once, as Fortune's Weave's scene-load compute, stays undone after a skip: a black sky until restart). One still being made at the deadline goes on there and its dispatches are skipped until it is made; while it runs, a further miss goes to the queue. The asynchronous stats line counts the dispatches that waited, those not made in time and the time
  DM_VK_DEPTH_BOUNDS	switch	`0` (Android, restart, 1) ignores NVN's depth bounds (`nvnCommandBufferSetDepthBounds`), as before they were applied; by default a device with Vulkan's `depthBounds` feature tests them ([Depth bounds](reference/rendering.md#depth-bounds))
@@ -728,7 +945,7 @@ index 3f4b098..cbc1ef6 100644
  DM_VK_DEVICE_FAULT	switch	`0` (Android, restart, 1) leaves `VK_EXT_device_fault` off; by default, on a device that has it, a lost device's fault report (the driver's description, the faulting GPU addresses and their kind, the vendor's codes) is printed after the `GPU hang` lines (`vka_dev.c` `fault_report`)
  DM_VK_DISPATCH_LOG	diagnostic	`1` (Android, live: the next frame) logs one line per dispatch (its index in the frame, shader key, groups, workgroup size, shared memory, flags)
  DM_VK_DISPATCH_ORDER	switch	`1` (Android, live) records a full barrier after every compute dispatch, as before 2026-11-09; default `0`: the barrier after a dispatch waits until other GPU work follows in the same command buffer, and a barrier recorded meanwhile (the game's) settles it, so consecutive dispatches are ordered only by the game's own barriers, as on NVN (docs/reference/rendering.md "A full barrier after every dispatch")
-@@ -576,6 +579,7 @@ DM_VK_GPL	switch	`0` (Android, restart, on where the device has them with fast l
+@@ -576,6 +580,7 @@ DM_VK_GPL	switch	`0` (Android, restart, on where the device has them with fast l
  DM_VK_GPL_GIVEUP	switch	`=<n>` (Android, live, 3) graphics pipeline libraries are turned off for the run after n refused pre-rasterization libraries (pipelines are then made whole)
  DM_VK_GPL_PROBE	diagnostic	`1` (Android, live, off) the first refused pre-rasterization library runs a probe that makes it again with one thing changed at a time and adopts what works; a one-off diagnostic run (it makes ~11-13 libraries on the replay thread: a 1-6 s hitch)
  DM_VK_GPUPROF	diagnostic	`=<n>` (Android, live, 0 = off) times one frame in n step by step with GPU timestamps between the full barriers: `gpu prof:` lines with the frame's GPU time by kind and the costliest steps (each with its pass's size and formats, its vertex / mesh / compute counts and most used shader keys), the time of mesh, vertex and dispatch steps and the dispatch time by compute shader; slows that frame a little
@@ -736,7 +953,7 @@ index 3f4b098..cbc1ef6 100644
  DM_VK_GPUPROF_LIST	diagnostic	`1` (Android, live, off) with `DM_VK_GPUPROF`, logs every step of the timed frame in order (source line, draws, ops, pass)
  DM_VK_GPUPROF_PSTATS	diagnostic	`1` (Android, live, off) with `DM_VK_GPUPROF`, each draw call of the profiled frame inside a pipeline statistics query: `gpu prof pstats` lines with the frame's input primitives, vertex and fragment shader invocations and primitives into and out of clipping (those rejected wholly outside the view volume), the draws wholly outside the view and those partly so, which of them draw a mesh also drawn at the other viewport (split screen), and the shader pairs and passes that lose the most primitives; `2` also lists each wholly-outside draw
  DM_VK_GPUPROF_SPLIT	diagnostic	`=<n>` (Android, live, 0 = off) with `DM_VK_GPUPROF`, ends each render pass of the timed frame after every n draws and opens it again (loadOp LOAD), so each step times n draws (one with n = 1): `gpu prof split:` lines give each vertex / pixel key pair and each pixel key its GPU time above the pass shape's cheapest step (the split's own load / store). The timed frame itself gets much slower
-@@ -653,6 +657,8 @@ DM_VK_MESH_EMU_BAR	switch	`0` (Android, live; default 1, with `DM_VK_BAR_KEEP`)
+@@ -653,6 +658,8 @@ DM_VK_MESH_EMU_BAR	switch	`0` (Android, live; default 1, with `DM_VK_BAR_KEEP`)
  DM_VK_MESH_EMU_BATCH	switch	`=<n>` (Android, live; unset: adaptive) the most mesh draws one batch of mesh draws through compute takes (1 to 128). Unset it is 128, half the size a submission was made with (down to 8) after that submission's largest batch asked for more arena than the arena's limit (`maxStorageBufferRange` or `DM_VK_MESH_EMU_MB`), and doubled again after 64 submissions whose largest batch stayed within a third of it, but never back to a size that outgrew it in this run (`vka_memu.c` `vka_memu_batch_cap`); fewer draws a batch means more look-aheads and render passes split for one
  DM_VK_MESH_EMU_MB	switch	`=<MiB>` (Android, live at the next arena) the most arena one batch of mesh draws through compute may take (one submission's before `DM_VK_MESH_EMU_RESET`), and never more than the device's `maxStorageBufferRange` (128 MiB on Turnip) (default 256; it starts at 16 MiB and grows when a submission asked for more)
  DM_VK_MESH_EMU_RESET	switch	`0` (Android, live; default 1) mesh draws through compute hand out their arena across the whole submission, as before 2026-11-22; with 1 each batch hands it out from its start (the counter cleared before the batch's first full barrier), so the arena holds the largest batch, not every batch of a submission: Ocarina of Time's Hyrule Field asked for 139.6 MiB in a submission, past Turnip's 128 MiB `maxStorageBufferRange`, and lost mesh workgroups (`vka_memu_draw.inc` `memu_restart`)
@@ -745,7 +962,7 @@ index 3f4b098..cbc1ef6 100644
  DM_VK_MESH_IND	switch	`0` (Android, live, on) draws an indirect mesh draw from its NVN2 record itself (x = count, y = first workgroup: nothing drawn) instead of a {count, 1, 1} copy made on the GPU before the pass ([rendering.md](reference/rendering.md#indirect-mesh-draws-drew-nothing))
  DM_VK_MESH_LOG	diagnostic	`1` (Android) logs each task / mesh / pixel shader triple of a mesh draw once, with its first draw's workgroup count and whether the mesh shader has per-primitive outputs
  DM_VK_MESH_PREPASS_DEPTH	switch	`0` (Android, live) the `mesh_prepass_cut` workaround without its depth draw: the colour pass tests LEQUAL instead of EQUAL and the foliage writes no depth and has no cut-out, the old form (default `1`: the prepass's depth drawn with the colour pass's mesh module, [rendering.md](reference/rendering.md#depth-only-mesh-prepass-drawn-as-spikes-on-qualcomms-driver))
-@@ -678,6 +684,9 @@ DM_VK_OCCLUSION	switch	`0` (Android, read once at the first samples-passed reset
+@@ -678,6 +685,9 @@ DM_VK_OCCLUSION	switch	`0` (Android, read once at the first samples-passed reset
  DM_VK_ONE_LANE	switch	`=1` (Android, restart) runs the profile's `subgroup_one_lane` shaders' subgroup operations as one-invocation subgroups on any driver, not only Qualcomm's own (`VK_DRIVER_ID_QUALCOMM_PROPRIETARY`, the default); `0` turns the profile's off on every driver; `=<key>[,<key>...]` adds those shaders on any driver (where the profile's are off, those only); `=1,<key>[,<key>...]` both
  DM_VK_ONE_LANE_BASE	switch	`0` (Android, restart; default 1) a compute shader whose subgroup operations run as one-invocation subgroups takes its base module, not its `DMSH_VK_MOD_SHUFFLE_LDS` one (which addresses whole subgroups through `SubgroupId`), and a module that addresses whole subgroups is not rewritten as one-invocation subgroups; `0` both as before
  DM_VK_OQ_SPLIT_PASS	diagnostic	0 or 1 to override closing a depth pass after an active occlusion query is reported. On Qualcomm when the game profile's `occlusion_split_pass` is on (Ocarina of Time's is off: it cost 2.3x the GPU time on an Adreno 840, so that game offers it as Game settings › Game › Keep cave walls (Qualcomm), also a live switch in the in-game panel's General tab). Live.
@@ -755,3 +972,12 @@ index 3f4b098..cbc1ef6 100644
  DM_VK_OVERLAY	switch	`0` (Android, live, 1) the launcher's overlay (build tag, frame rate and its items) is shown by Android views over the game instead of being drawn by the present into the game's images (`vka_present.c` `ovl_draw`; the views made the app's window draw and the compositor blend a second changing layer, issue #34)
  DM_VK_PACE_LOG	diagnostic	`=<ms>` (Android, live, 5000) a `[vk] pace` line every that many ms: intervals, fps, GPU busy and span p50/p90, the replay's recording and its CPU time, draws, GPU clock floor, ADPF mode, window rate and panel refresh, thermal status and headroom, CPU clocks; `0` off; and a `[vk] pace cost` line: the recording split into draws, texture prepare, submission start, commit and other records, the replay and encoder threads' time on a core, waiting for one and their switches, the encoder's time by kind of call, the draw path by phase (`DM_VK_PACE_PROF`)
  DM_VK_PACE_PROF	diagnostic	`=<n>` (Android, live: the next submission, 16) with `DM_VK_PACE_LOG`, one draw in n is timed by phase for the `[vk] pace cost` line (ten counter reads in such a draw); `0` none (the line then has no draw path part); `DM_VK_PROF=1` times every draw
+@@ -810,6 +820,8 @@ DM_VK_TL_POLL	diagnostic	`1` (Android, live, off) the host's waits for the repla
+ DM_VK_TSCAL	diagnostic	`=<n>` (Android, live, 0 = off) for the next n submissions, one `gpu clock:` line with the host's times beside the GPU's own (`vka_exec.c` `cal_log`): from the first part's submit, when each part was handed to the queue and when the submission's completion was processed (the time the game reads as a frame's GPU end); on the GPU's clock, when it began each part and how long it ran. The host span less the GPU span is time that is not GPU time: the wait before the GPU began plus the wait before the host saw its end; with `VK_KHR_calibrated_timestamps` (or the EXT form) the line tells the two apart
+ DM_VK_TS_LOG	diagnostic	`=<n>` (Android, at start) logs the first n submissions that carry timestamp reports (`ts log` lines): the completion time, how many reports and the span between the first and the last, and for the first four and the last report its address, its time relative to the completion, its submission slot and (`completion`) whether it took the completion time because no segment query could be read; shows what a game that subtracts two reports reads
+ DM_VK_TS_TICK	switch	`0` (Android, live until the measure is in, default 1) GPU times keep the driver's `timestampPeriod` when the timestamp tick measured against the host clock is more than 2 % off it (`vka_tstick.h`, `vka_exec.c` `tick_sample`: five windows of 2 s, each a submission's last timestamp against the host time its completion was processed). By default the measured tick is used from then on for the pace and `[longframe]` lines, the frame statistics, `DM_VK_GPUPROF` and the segment timestamps a game reads; the log says `GPU time: the driver reports … a timestamp tick, but …`
++DM_VK_TU_PROFILED	switch	`1` (Android, restart; Kart Native, off) sets `TU_AUTOTUNE_ALGO=profiled` before Turnip loads: it times each render pass in both modes and keeps the faster (`vka_driver.c` `turnip_mode`); a `TU_AUTOTUNE_ALGO` of the player's own wins
++DM_VK_TU_SYSMEM	switch	`1` (Android, restart; Kart Native, off) sets `TU_DEBUG=sysmem` before Turnip loads: every render pass straight to memory, no binning pass (`vka_driver.c` `turnip_mode`; [rendering.md](reference/rendering.md#a-vertex-heavy-depth-prepass-in-gmem-on-turnip-android)); a `TU_DEBUG` of the player's own wins
+ DM_VK_TU_UBWC_HINT	switch	`0` (Android, restart, default 1) Turnip on an Adreno 740 does not get `FD_DEV_FEATURES=enable_tp_ubwc_flag_hint=<1|0>` from the system driver's version (`vka_driver.c` `ubwc_hint`: the texture unit's UBWC flag hint is one register for every driver on the GPU and must match the system driver's, v7xx on, v6xx off, or the picture flickers while Android composites on the GPU); an `FD_DEV_FEATURES` of the environment always wins
+ DM_VK_UBWC	switch	`0` (Android, live: images made from then on, 1) every colour image is MUTABLE_FORMAT without a format list, as before (any view format; no UBWC compression on Adreno)
+ DM_VK_UB_DEFER	switch	`0` (Android, live, 1) an inline uniform update (`OP_UPDATE_UB`) ends an open render pass at once, as before; by default it is deferred to the pass end and draws in the pass whose uniform buffers overlap it bind a scratch shadow reconstructed from guest memory and the submission's queued writes
