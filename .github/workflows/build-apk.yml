@@ -40,17 +40,22 @@ jobs:
         env:
           KN_DEBUG_KEYSTORE: ${{ secrets.KN_DEBUG_KEYSTORE }}
         run: |
-          mkdir -p ~/.android
+          # AGP signs with $ANDROID_USER_HOME/debug.keystore; the runner's own default folder is not ~/.android (build 2 was signed with another key)
+          export ANDROID_USER_HOME="$GITHUB_WORKSPACE/android-user"
+          echo "ANDROID_USER_HOME=$ANDROID_USER_HOME" >> "$GITHUB_ENV"
+          mkdir -p "$ANDROID_USER_HOME"
           if [ -z "$KN_DEBUG_KEYSTORE" ]; then
             echo "::warning::No KN_DEBUG_KEYSTORE secret: this build only checks that the APK builds and publishes nothing."
             echo "KN_PUBLISH=0" >> "$GITHUB_ENV"
-            keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android \
+            keytool -genkeypair -keystore "$ANDROID_USER_HOME/debug.keystore" -storepass android -alias androiddebugkey -keypass android \
               -keyalg RSA -keysize 2048 -validity 30 -dname "CN=throwaway" > /dev/null
           else
             echo "KN_PUBLISH=1" >> "$GITHUB_ENV"
-            echo "$KN_DEBUG_KEYSTORE" | base64 -d > ~/.android/debug.keystore
+            echo "$KN_DEBUG_KEYSTORE" | base64 -d > "$ANDROID_USER_HOME/debug.keystore"
           fi
-          keytool -list -keystore ~/.android/debug.keystore -storepass android | grep -i "SHA-256" || true
+          want=$(keytool -exportcert -keystore "$ANDROID_USER_HOME/debug.keystore" -storepass android -alias androiddebugkey | sha256sum | cut -d' ' -f1)
+          echo "KN_CERT_SHA256=$want" >> "$GITHUB_ENV"
+          echo "signing certificate SHA-256: $want"
 
       - name: Apply the patches
         working-directory: bn
@@ -109,6 +114,10 @@ jobs:
           ls -la out
           cp out/nxnative-android-kart.apk "$GITHUB_WORKSPACE/kart-native-$ver.apk"
           sha256sum "$GITHUB_WORKSPACE/kart-native-$ver.apk"
+          # Publish only an APK signed with the key from the secret (an update with another key needs an uninstall, which deletes saves)
+          got=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$GITHUB_WORKSPACE/kart-native-$ver.apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -1)
+          echo "APK signer SHA-256: $got"
+          [ "$got" = "$KN_CERT_SHA256" ] || { echo "::error::The APK is not signed with the expected key ($KN_CERT_SHA256)"; exit 1; }
 
       - name: Upload the APK
         if: env.KN_PUBLISH == '1'
@@ -124,4 +133,6 @@ jobs:
         run: |
           . fork/upstream.env
           notes="Kart Native $KN_VERSION: Banana Native $BN_TAG with patches/ ($(git -C fork rev-parse --short HEAD)). Mario Kart World 1.8.0 only. Install over the previous build; never uninstall (that deletes saves)."
+          # v0.1.2 was signed with the runner's own debug key: keep it out of the way (a draft, not deleted)
+          gh release edit v0.1.2 --repo "${{ github.repository }}" --draft --title "Kart Native 0.1.2 (wrong signing key: do not install)" 2>/dev/null || true
           gh release create "v$KN_VERSION" "kart-native-$KN_VERSION.apk" --repo "${{ github.repository }}" --prerelease --title "Kart Native $KN_VERSION" --notes "$notes"
