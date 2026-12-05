@@ -1,8 +1,8 @@
 diff --git a/dm/games/0400C3F00006E000/README.md b/dm/games/0400C3F00006E000/README.md
-index 14a48f2..2e88bc4 100644
+index 14a48f2..348ca70 100644
 --- a/dm/games/0400C3F00006E000/README.md
 +++ b/dm/games/0400C3F00006E000/README.md
-@@ -225,6 +225,15 @@ Current (2026-11-13, branch `mkw-wide`). Game settings > Aspect ratio lists 21:9
+@@ -225,6 +225,16 @@ Current (2026-11-13, branch `mkw-wide`). Game settings > Aspect ratio lists 21:9
  - **Not done:** the HUD of a split screen is not moved to its half of the picture (mkw-recomp does); no movie detection (a movie pane that covers the canvas keeps the whole picture, so a 16:9 movie would be stretched to a wider or narrower picture); content a 2D layout draws outside its 16:9 canvas (the character grid's off-canvas rows) shows in a narrower picture, as in Ocarina of Time; the picture is read at the start only.
  - Pack: the rewrite has five more gates, so the pack needs Prepare again before this ships.
  
@@ -13,6 +13,7 @@ index 14a48f2..2e88bc4 100644
 +- **Game resolution Phone 720p by default** (`android_window 1280x720`): handheld scale 2, +33 % game fps and −29 % GPU time against 1080p on the Adreno 840 ([Render resolution](#render-resolution-android-180), rH0 / rH2). The Adreno 740 has no `VK_EXT_mesh_shader` either, so the water and trail programs run through the mesh emulation, which costs more GPU time there.
 +- **Turnip over the Thor's Qualcomm drivers** (two `recommend … driver=18` rows): the 2023 driver (`0x802a4035`) crashed in a burst of pipeline compiles (Ocarina of Time's note, Forgejo #182); the stock Vulkan 1.3.128 faulted in `vkCmdCopyBufferToImage` in this game ([Open](#open)); a system driver without `VK_EXT_map_memory_placed` has its draws off. Thor reports: Forgejo #374 (Turnip Gen8 V39, below), #409 (Ocarina of Time on a Thor Max: Qualcomm drivers crashed or flickered, no Turnip crashed).
 +- **30 fps cap by default** (`recommend any fps_cap=30`): an AYN Thor 16 GB on Turnip Gen8 V39 with the cap at 30 held 24.6 / 29.9 / 62 fps (min / median / max of 98 readings), "runs very well" (Forgejo #374, 0.3.26). The cap runs two 1/60 s steps a frame, so the race keeps its speed ([Frame rate cap](#frame-rate-cap-android-180)).
++- **Measured on the AYN Thor Max (2026-12-04, Kart Native 0.1.3, 720p handheld scale 2, Hold 60 fps, races with 1,200-2,700 draws a frame):** the GPU work fits 60 fps: `DM_VK_GPUPROF=50` timed 186 race frames at 13.7 ms median, 15.7 ms p90 (TurnipZ v0.5.0, GPU at 680 MHz by the KGSL floor, thermal status 0). The costliest steps: a 1280x720 pass of about 600 draws (up to 4 ms), the three 2048² shadow passes (about 1.5 ms together), mesh draws through compute about 1.1 ms; `DM_VK_MESH_EMU=0` did not lower the GPU time measurably. The replay's recording took 17.2 ms of CPU a frame unpinned and 11.4-11.8 ms with `DM_VK_AFF_REPLAY=0x80` (the 3.19 GHz core); Turnip T30 (PurpleVK 26.3) recorded in 9.1 ms against TurnipZ's 11.8 and raced at 53.9 fps median (44.5-59.8) against 48.0. Smaller parts (`DM_VK_CHUNK=200`, `DM_VK_CHUNK_PASS=200`, 12 part submits a frame instead of 3) dropped it to 35.6 fps: the encoder thread woke on the replay's pinned core and each waited about 6 ms a frame for it. Hence the encoder placement in `DM_VK_AFF_AUTO` (`vka_worker.c` `aff_auto`, on by default in Kart Native). Open: the frames still miss 60 where recording and GPU work run one after the other (recording start to GPU end 24-27 ms).
 +- **Ordered tree culling (experimental, off)**, Game settings option `DM_VK_ORDERED` (live): compute `0f682a395b9c31aa` (`DrivePassShaderDefault.sharcb#BAHS@0x30738`, 32 threads a workgroup) takes instance ranges with an atomic add whose result it uses. NVIDIA launches a small dispatch's workgroups in index order and Adreno does not, so the ranges come out in another order each frame; nx2android (elkir0, `feat/switch2-mkw` 6ba0796, Galaxy Z Fold on an Adreno 840) found its main view losing one cell of trees (200-300 draws) in about 1 present of 7, and none in 40 with its dispatches serialized. With the option on, a direct dispatch of that shader with 2-64 workgroups runs one `vkCmdDispatchBase` per workgroup with a barrier between them (`vka_draw.c` `ordered_dispatch`; its pipelines carry `VK_PIPELINE_CREATE_DISPATCH_BASE_BIT`, `vka_pso.c`). Open: whether this tree also flickers on this host (the base-instance fix above resolved the flicker seen here), and its cost on the Adreno 740.
 +
  ## Next on the phone
@@ -56,12 +57,15 @@ index e64b279..acbde8f 100644
  void vka_pso_save(int force);         // the VkPipelineCache and the prewarm list to the app's files (DM_TEMP): due DM_VK_PCACHE_SAVE_S after the last save, on the saver thread; force 1 = now, on the caller's; 2 = after a slow pipeline (due DM_VK_PCACHE_SAVE_SLOW_S)
  void vka_pso_waits(uint64_t *save_ns, uint64_t *pw_wait_ns);   // cumulative: time saving the cache (saver thread), the frame path's waits for a prewarm thread making the same pipeline
 diff --git a/dm/gfx/vk_android/vka_ctl.c b/dm/gfx/vk_android/vka_ctl.c
-index 5ddf910..ff3c8df 100644
+index 5ddf910..e726817 100644
 --- a/dm/gfx/vk_android/vka_ctl.c
 +++ b/dm/gfx/vk_android/vka_ctl.c
-@@ -69,7 +69,7 @@ static const char *const g_restart[] = {"DM_VK_VRS", "DM_VK_VALIDATE", "DM_VK_HO
+@@ -67,9 +67,9 @@ static const char *const g_restart[] = {"DM_VK_VRS", "DM_VK_VALIDATE", "DM_VK_HO
+                                         "DM_VK_PSO_ASYNC", "DM_VK_SPV_OVERRIDE", "DM_VK_TL_HOST", "DM_VK_KGSL_PERF", NULL};
+ // Switches the replay reads again after a change (VKA_ENV, or at use); a table, so the log line can say which kind a key is
  static const char *const g_live[] = {"DM_VK_DRAW", "DM_VK_VRS_COARSE", "DM_VK_VRS_RATE", "DM_VK_VRS_PASSES", "DM_VK_STATS", "DM_VK_HANG_S", "DM_VK_HANG_EXIT", "DM_VK_FRAME_RATE", "DM_VK_FRAME_RATE_HOLD", "DM_VK_PCACHE_SAVE_S", "DM_VK_GPL_GIVEUP", "DM_VK_GPL_PROBE", "DM_VK_PREWARM_KEEP", "DM_VK_PRETRANSFORM", "DM_VK_FSR", "DM_VK_FSR_SHARP", "DM_VK_TEX_TRACK",
-                                      "DM_VK_CHUNK", "DM_VK_PASS_CLEARS", "DM_VK_PASS_KEEP", "DM_VK_DYN_FILTER", "DM_VK_PROF", "DM_VK_ROWS", "DM_VK_SYNCLOG", "DM_VK_UBWC", "DM_VK_IMG_UPGRADE", "DM_VK_DONE_LAST", "DM_VK_AFF_REPLAY", "DM_VK_AFF_ALL",
+-                                     "DM_VK_CHUNK", "DM_VK_PASS_CLEARS", "DM_VK_PASS_KEEP", "DM_VK_DYN_FILTER", "DM_VK_PROF", "DM_VK_ROWS", "DM_VK_SYNCLOG", "DM_VK_UBWC", "DM_VK_IMG_UPGRADE", "DM_VK_DONE_LAST", "DM_VK_AFF_REPLAY", "DM_VK_AFF_ALL",
++                                     "DM_VK_CHUNK", "DM_VK_PASS_CLEARS", "DM_VK_PASS_KEEP", "DM_VK_DYN_FILTER", "DM_VK_PROF", "DM_VK_ROWS", "DM_VK_SYNCLOG", "DM_VK_UBWC", "DM_VK_IMG_UPGRADE", "DM_VK_DONE_LAST", "DM_VK_AFF_REPLAY", "DM_VK_AFF_ALL", "DM_VK_AFF_ENC",
                                       "DM_VK_NANSCAN_DUMP", "DM_VK_TEX_STATS", "DM_VK_TEX_STATS_LINES", "DM_VK_TEX_STATS_DRAWS", "DM_VK_TEX_STATS_TABLE", "DM_VK_RT_LOG", "DM_VK_RT_LOG_LINES", "DM_VK_VB_FILTER", "DM_VK_ENC_BATCH", "DM_VK_ENC_SPIN", "DM_VK_BAR_KEEP", "DM_VK_DRV_MEMO", "DM_VK_PUSH_DELTA", "DM_VK_UPLOAD_MT", "DM_VK_UPLOAD_MT_MIN",
 -                                     "DM_LSFG", "DM_LSFG_MULT", "DM_LSFG_TARGET", "DM_LSFG_FLOW", "DM_VK_DISPATCH_ORDER",
 +                                     "DM_LSFG", "DM_LSFG_MULT", "DM_LSFG_TARGET", "DM_LSFG_FLOW", "DM_VK_DISPATCH_ORDER", "DM_VK_ORDERED", "DM_VK_ORDERED_MAX",
@@ -172,6 +176,62 @@ index 0d9a646..f257c46 100644
      { uint64_t dns = now_ns() - t0; g_create_ms += dns / 1e6; if (!prewarm && !async) g_create_ns += dns; }
      __atomic_store_n(&g->p, p, __ATOMIC_RELEASE); __atomic_store_n(&g->busy, 0, __ATOMIC_RELEASE); pthread_cond_broadcast(&g_busy_cv);
      pthread_mutex_unlock(&g_mu);
+diff --git a/dm/gfx/vk_android/vka_worker.c b/dm/gfx/vk_android/vka_worker.c
+index 57d5277..0ff3895 100644
+--- a/dm/gfx/vk_android/vka_worker.c
++++ b/dm/gfx/vk_android/vka_worker.c
+@@ -59,17 +59,49 @@ int vka_worker_on(void) {
+ #include <sched.h>
+ #include <dirent.h>
+ #include <errno.h>
++#include <stdio.h>
++int vka_enc_tid(void);   // vka_enc.c: the command encoder thread's tid, 0 before it runs
+ static void aff_set(pid_t tid, unsigned mask) {
+     cpu_set_t cs; CPU_ZERO(&cs); for (int c = 0; c < 32; c++) if (mask >> c & 1) CPU_SET(c, &cs);
+     if (sched_setaffinity(tid, sizeof cs, &cs)) { static _Atomic int n; if (atomic_fetch_add(&n, 1) < 4) VRED("sched_setaffinity(%d, %#x): errno %d", (int)tid, mask, errno); }
+ }
++// Kart Native: core placement by the CPU's clusters (DM_VK_AFF_AUTO, default 1; restart). The replay thread records every draw on one core, and Android's scheduler
++// left it on a slower core part of the time: on an AYN Thor (Snapdragon 8 Gen 2: 3 x 2.0 GHz, 4 x 2.7 GHz, 1 x 3.19 GHz) Mario Kart World's races took 17.2 ms of
++// the replay's CPU a frame unpinned and 11.4-11.8 ms with DM_VK_AFF_REPLAY on the 3.19 GHz core (same build and driver). The command encoder thread (vk-enc) then
++// woke on that core too: with a part submitted every 200 draws (12 a frame) the replay and the encoder each waited about 6 ms a frame for it. So: the replay on the
++// fastest cluster (the CPUs with the highest cpuinfo_max_freq), the encoder on the same cluster when it has two or more CPUs, else on the next fastest one.
++// Explicit masks win (DM_VK_AFF_REPLAY, DM_VK_AFF_ENC, live); DM_VK_AFF_AUTO=0 leaves both to the scheduler, as upstream.
++static void aff_auto(unsigned *rep, unsigned *enc) {
++    static int done; static unsigned r0, e0;
++    if (!done) {
++        done = 1;
++        unsigned long f[32] = {0}, top = 0, next = 0;
++        for (int c = 0; c < 32; c++) {
++            char p[96]; snprintf(p, sizeof p, "/sys/devices/system/cpu/cpu%d/cpufreq/cpuinfo_max_freq", c);
++            FILE *fp = fopen(p, "r"); if (!fp) continue;
++            if (fscanf(fp, "%lu", &f[c]) != 1) f[c] = 0;
++            fclose(fp);
++            if (f[c] > top) top = f[c];
++        }
++        for (int c = 0; c < 32; c++) if (f[c] && f[c] < top && f[c] > next) next = f[c];
++        unsigned tm = 0, nm = 0; int tn = 0;
++        for (int c = 0; c < 32; c++) { if (f[c] && f[c] == top) { tm |= 1u << c; tn++; } else if (f[c] && f[c] == next) nm |= 1u << c; }
++        if (tm && (nm || tn >= 2)) { r0 = tm; e0 = tn >= 2 ? tm : nm; }
++        VLOG("core placement (DM_VK_AFF_AUTO): fastest cluster %#x (%lu kHz), next %#x (%lu kHz): replay %#x, encoder %#x", tm, top, nm, next, r0, e0);
++    }
++    *rep = r0; *enc = e0;
++}
+ static void aff_check(void) {
+-    static unsigned r_was, a_was;
+-    unsigned r = (unsigned)VKA_ENV("DM_VK_AFF_REPLAY", 0), a = (unsigned)VKA_ENV("DM_VK_AFF_ALL", 0);
++    static unsigned r_was, a_was, e_was; static int et_was;
++    unsigned r = (unsigned)VKA_ENV("DM_VK_AFF_REPLAY", 0), a = (unsigned)VKA_ENV("DM_VK_AFF_ALL", 0), en = (unsigned)VKA_ENV("DM_VK_AFF_ENC", 0);
++    static int au = -1; if (au < 0) { const char *s = getenv("DM_VK_AFF_AUTO"); au = !s || atoi(s); }
++    if (au && !a) { unsigned ar, ae; aff_auto(&ar, &ae); if (!r) r = ar; if (!en) en = ae; }
+     if (a != a_was) { a_was = a; if (a) { DIR *d = opendir("/proc/self/task"); struct dirent *e; int n = 0;
+             while (d && (e = readdir(d))) if (e->d_name[0] != '.') { aff_set((pid_t)atoi(e->d_name), a); n++; }
+             if (d) closedir(d); VLOG("DM_VK_AFF_ALL=%#x: %d threads", a, n); } }
+     if (r != r_was) { r_was = r; if (r) { aff_set(0, r); VLOG("DM_VK_AFF_REPLAY=%#x", r); } }
++    int et = vka_enc_tid();   // (0 until the encoder thread runs; a restarted encoder has another tid)
++    if (et && (en != e_was || et != et_was)) { e_was = en; et_was = et; if (en) { aff_set((pid_t)et, en); VLOG("DM_VK_AFF_ENC=%#x (vk-enc %d)", en, et); } }
+ }
+ // ---------- Queue dependencies (vka_qsched.h), on the worker thread ----------
+ uint64_t vka_rp_sub_commit_sig(uint64_t reserved, uint64_t signal);   // vka_exec.c
 diff --git a/docs/agents/game-patches.md b/docs/agents/game-patches.md
 index ecf23d0..8b4cde8 100644
 --- a/docs/agents/game-patches.md
@@ -193,10 +253,19 @@ index ecf23d0..8b4cde8 100644
  | `android_window original` | [Mario Tennis Fever](../../dm/games/0400D4201C6EA000/README.md) | `game`, at goal | a game with graphics_scale rows whose start is not Phone 1080p keeps that start as its default (Mario Tennis Fever: console scale 1, 2048x1152), so adding the rows changes no player's picture |
  | `av1_decoder dav1d` | [Fire Emblem Fortune's Weave](../../dm/games/04007EF01F8AE000/README.md) | `game` → `host`, gap | the default decoder drops frames of this game's movies on the phone; frame-parallel dav1d for every game once it is checked on the other games' movies |
 diff --git a/docs/env_switches.tsv b/docs/env_switches.tsv
-index 3f4b098..1ee4b43 100644
+index 3f4b098..a801b42 100644
 --- a/docs/env_switches.tsv
 +++ b/docs/env_switches.tsv
-@@ -678,6 +678,9 @@ DM_VK_OCCLUSION	switch	`0` (Android, read once at the first samples-passed reset
+@@ -502,6 +502,8 @@ DM_VK_ADPF_PIPELINE	switch	`0` (Android, restart, default 1) the ADPF session is
+ DM_VK_ADPF_SPAN	diagnostic	`=<p>` (Android, live; unset: 100 when the ADPF session is the GPU clock floor, or with `DM_VK_ADPF_SPAN_ANY=1` when any floor is on (the queue hint, KGSL or ADPF); else 0): ADPF reports each frame's span (recording start to the GPU end of its last submission) against p % of the game's shortest period (`DM_VK_GPU_FLOOR_PERIOD`) instead of the period against the period; `0` the old reports; set, it wins over `DM_VK_ADPF_SPAN_ANY`
+ DM_VK_ADPF_SPAN_ANY	switch	`1` (Android, live, default 0; Game settings › Keep GPU clock up) the ADPF reports carry the frame's span against the game's shortest period (`DM_VK_ADPF_SPAN` 100) with any GPU clock floor on, not only the ADPF one: keeps a host-DCVS Adreno's GPU cap from walking down in a menu (a game stuck at 20 fps after it), at the cost of a higher GPU clock in menus for every game (heat) ([frame-rate.md](reference/frame-rate.md#the-gpu-stays-at-a-low-clock-after-a-menu-the-systems-cap-moved-by-the-adpf-reports-android))
+ DM_VK_AFF_ALL	diagnostic	`=<mask>` (Android, live, 0 = untouched) sets the CPU affinity of every thread of the process to that CPU bit mask when the value changes (`sched_setaffinity`); logs the thread count
++DM_VK_AFF_AUTO	switch	`0` (Android, restart; Kart Native, default 1) leaves the replay and command encoder threads to the scheduler; on by default it puts the replay thread on the fastest CPU cluster (highest `cpuinfo_max_freq`) and the encoder on the same cluster when it has two or more CPUs, else on the next fastest (`vka_worker.c` `aff_auto`; AYN Thor: 17.2 -> 11.4-11.8 ms of the replay's CPU a frame in Mario Kart World's races). `DM_VK_AFF_REPLAY` / `DM_VK_AFF_ENC` win, `DM_VK_AFF_ALL` turns it off
++DM_VK_AFF_ENC	diagnostic	`=<mask>` (Android, live; Kart Native, 0 = the `DM_VK_AFF_AUTO` choice or untouched) sets the command encoder thread's (vk-enc) CPU affinity to that CPU bit mask
+ DM_VK_AFF_REPLAY	diagnostic	`=<mask>` (Android, live, 0 = untouched) sets the replay worker thread's CPU affinity to that CPU bit mask when the value changes
+ DM_VK_BANDS	switch	`0` (Android, live: the next re-upload, 1) a tracked block-linear 2D texture whose storage the CPU wrote is re-uploaded whole instead of only the bands (one row of block rows, a range of its storage) with a written page (`vka_tex.c` `upload_bands_tracked`)
+ DM_VK_BAR_KEEP	diagnostic	`1` (Android, live, off): a game barrier inside an open draw pass is taken inside the pass when no draw of the pass wrote memory (later draws that write memory, read the texture pool or sample an attachment of the pass end it); `0` ends the pass at every barrier. Off until phone-checked
+@@ -678,6 +680,9 @@ DM_VK_OCCLUSION	switch	`0` (Android, read once at the first samples-passed reset
  DM_VK_ONE_LANE	switch	`=1` (Android, restart) runs the profile's `subgroup_one_lane` shaders' subgroup operations as one-invocation subgroups on any driver, not only Qualcomm's own (`VK_DRIVER_ID_QUALCOMM_PROPRIETARY`, the default); `0` turns the profile's off on every driver; `=<key>[,<key>...]` adds those shaders on any driver (where the profile's are off, those only); `=1,<key>[,<key>...]` both
  DM_VK_ONE_LANE_BASE	switch	`0` (Android, restart; default 1) a compute shader whose subgroup operations run as one-invocation subgroups takes its base module, not its `DMSH_VK_MOD_SHUFFLE_LDS` one (which addresses whole subgroups through `SubgroupId`), and a module that addresses whole subgroups is not rewritten as one-invocation subgroups; `0` both as before
  DM_VK_OQ_SPLIT_PASS	diagnostic	0 or 1 to override closing a depth pass after an active occlusion query is reported. On Qualcomm when the game profile's `occlusion_split_pass` is on (Ocarina of Time's is off: it cost 2.3x the GPU time on an Adreno 840, so that game offers it as Game settings › Game › Keep cave walls (Qualcomm), also a live switch in the in-game panel's General tab). Live.
