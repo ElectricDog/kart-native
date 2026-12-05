@@ -1,3 +1,4 @@
 ## What's new
 
-- **Skip water and tyre-trail effects (experimental, off):** Game settings. Skips the game's mesh-shader effects: some water surfaces, water effects and the tyre trails disappear, and the GPU does less work every frame. From D2N, another Mario Kart World build on Banana Native, where it cut GPU time about 14% on a Retroid Pocket 5. Takes effect at the next start.
+- **Render straight to memory is back in Game settings (Turnip, experimental, off):** its earlier test never reached a race, so it was taken out without a real measurement. It skips the second geometry pass that tiled rendering needs, and this game is limited by geometry. Takes effect at the next start.
+- **To test for a clean 60 at 720p:** Turnip Gen8 V39, Phone 720p, cap 60, with Render straight to memory and Skip water and tyre-trail effects both on.
