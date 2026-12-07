@@ -1,3 +1,3 @@
 ## What's new
 
-- **Skip the coarse depth test (Turnip, for testing, off):** a new Game settings switch that turns off one of the driver's depth shortcuts. Swap2-Native, another Banana Native fork, saw this game's GPU time drop about 13% with it in one run on a different phone. Not yet measured on a Thor. Takes effect at the next start.
+- **Lighter per-draw shader setup (Turnip, for testing, off):** a new Game settings switch. It stops the driver running a setup step before every draw. BananaNative-thor, a Banana Native fork for the AYN Thor, measured Ocarina of Time about 12% faster on the GPU with it on the same Thor and driver. Not yet measured in Mario Kart World. The first start after changing it compiles the shaders again, so expect stutter in that first session.

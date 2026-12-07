@@ -54,10 +54,10 @@ index c4bb932..1311843 100644
          if (o.containsKey("forgejo")) l.add(UpdateCheck.forgejo(o.get("forgejo")));
          if (o.containsKey("url")) {
 diff --git a/dm/games/0400C3F00006E000/README.md b/dm/games/0400C3F00006E000/README.md
-index 14a48f2..9cc7695 100644
+index 14a48f2..5cc0c87 100644
 --- a/dm/games/0400C3F00006E000/README.md
 +++ b/dm/games/0400C3F00006E000/README.md
-@@ -225,6 +225,37 @@ Current (2026-11-13, branch `mkw-wide`). Game settings > Aspect ratio lists 21:9
+@@ -225,6 +225,38 @@ Current (2026-11-13, branch `mkw-wide`). Game settings > Aspect ratio lists 21:9
  - **Not done:** the HUD of a split screen is not moved to its half of the picture (mkw-recomp does); no movie detection (a movie pane that covers the canvas keeps the whole picture, so a 16:9 movie would be stretched to a wider or narrower picture); content a 2D layout draws outside its 16:9 canvas (the character grid's off-canvas rows) shows in a narrower picture, as in Ocarina of Time; the picture is read at the start only.
  - Pack: the rewrite has five more gates, so the pack needs Prepare again before this ships.
  
@@ -88,6 +88,7 @@ index 14a48f2..9cc7695 100644
 +- **The ceiling's prunes froze the game (0.1.14, the same cup with Hold 60 off, 864 s, no kill):** images held at 2.4-2.55 GB by 23 prunes of 700-1,400 images each (160 MiB, some unused for only 680 frames: a course's set is near the ceiling), and each prune was one frame of 0.5-1.4 s: `redirty_ids` walks the whole texture registry once per evicted image. Fixed in 0.1.15 with D2N's ae9931b (one registry pass a prune, `DM_VK_PRUNE_BATCH`); open: measured, and five more frames of 0.7-1.3 s in that run where the game thread waited with no new image, pipeline or upload. Races: 50.7 fps median at 1,745 draws (58.3 at 1,000-1,400, 51.6 at 1,400-1,700, 50.0 at 1,700-2,100, 44.3 above); GPU over 16.7 ms in 6,510 of 6,951 late frames.
 +- **From Peanuts Native (igawa6):** Turnip v27.0.0-R3 (Mesa git-c5ef4bdfab) is marked bad on Adreno 7xx: on an AYN Thor it striped the picture; 27.0.0-R2 (git-2648b2059f, the Mesa of Turnip Gen8 V39) was clean (f5e374ef). So D2N's recommended driver is not one for the Thor.
 +- **From Swap2-Native (mamcjr / seedds, a Banana Native fork, 0.2.3-beta of 2026-12-06):** this game at 26-51 fps in Time Trials on a POCO F7 Ultra (Adreno 830, Turnip Gen8 V39); its own Mesa build (Swap2-Turnip: shaders other Turnips fail on, subgroup shuffles as broadcasts); the KGSL clock floor at 100 % held its GPU p95 at 19.3 ms against 22-23 (the Thor's GPU already reads 680 / 680 MHz throughout); one `TU_DEBUG=nolrz` run at 47.7 fps and GPU p50 14.8 ms against 41-43 fps and about 17 (one run, "to be repeated"): here Game settings > Skip the coarse depth test (`DM_VK_TU_NOLRZ`, 0.1.16), open: measured on the Thor. Its device losses with the clock floor (4 of 16 runs) have not been seen on the Thor.
++- **From BananaNative-thor (gbazan92, a Banana Native fork for the AYN Thor, 2026-11-27 to 11-29, Ocarina of Time):** `IR3_SHADER_DEBUG=nopreamble` on by default on Turnip: Mesa's ir3 runs a shader's hoisted uniform work (250-680 instructions in the translated pixel shaders, the texture handles unpacked from uniform buffers) in one wave once a draw, which a draw of a few waves pays whole; Kokiri Forest on the Thor with Turnip Gen8 V39, 4,600 draws: GPU 55.0 → 48.4 / 49.8 ms p50 / p90, the KGSL counters with `HLSQ_BUSY` at 97 %. Here Game settings > Lighter per-draw shader setup (`DM_VK_IR3_NOPREAMBLE`, 0.1.17, off), open: measured on this game (1,400-2,400 draws a frame). Mesa hashes the flag into every shader, so the first start after a change compiles every pipeline again. Its other work (an adaptive occlusion query cap, mesh emulation batching) is for Ocarina.
 +- **Mesh look-ahead past render target changes (`DM_VK_MESH_EMU_RT=1`, off; measured slower, not offered in Game settings):** the mesh look-ahead stopped at every SET_RT, and with `DM_VK_PASS_KEEP` a mesh draw after one found no entry and was counted as a split. With the switch the look-ahead goes on past one of the same targets for draws whose task and mesh shaders write no memory and sample none of the pass's targets (such a SET_RT is where NVN games expect the pass's depth writes to be seen by texture reads, as the draw path's depth sampling rule takes it), and past one of other targets for draws that sample no texture (`vka_exec.c` `memu_rt_cross`). Thor Max, Kart Native 0.1.6, T30, Hold 60 fps, two races (2026-12-04): per frame 4 batches instead of 13, 1 split instead of 11, 14 compute barriers instead of 40, 161 full barriers instead of 171, about 106 target changes crossed; but still 112 render passes a frame (most of the 11 "splits" were passes that ended at that draw anyway, over other targets), the same GPU time (`DM_VK_GPUPROF`: 14.9 ms median, 17.9 p90, against 14.8 / 17.9), and slower: 53.2 fps at 1,450 draws against 55.5 (three 0.1.5 races agreed within 0.2), with frames over 30 ms 141 instead of 31 and the replay thread blocked over 10 ms in 134 long frames instead of 17 (open: on what; not a command buffer slot, the encoder or a new arena). No picture problem was reported.
 +- **Per-dispatch GPU time:** `DM_VK_GPUPROF_DISP=1` with `DM_VK_GPUPROF` ends every dispatch of the timed frame in a full barrier, so the `by compute shader` line times each shader. Thor Max, 0.1.6, 140 race frames (2026-12-04): about 100 dispatches a frame, 2.5 ms in all with the extra barriers. The costliest: `884e450372cf9ea3` (`DrivePassShaderDefault.sharcb#BAHS@0x98590`, workgroups 4x4x4, 2,304 bytes of shared memory) 0.58 ms a frame in one dispatch of 66 workgroups; `2a89b6d4df731b8d` (`#BAHS@0xaca28`, 64 threads, 49,152 bytes of shared memory: over the Adreno 740's 32 KiB, so in the shared memory spill buffer) 0.26 ms in 6.5 one-workgroup dispatches; then `8f3581eb40d8ce71`, `faf9f53026b7cc43` and `700fc07fb0982e08` (2,560 workgroups each) 0.06-0.09 ms each. Open: why `884e450372cf9ea3` costs 0.58 ms (its translated code, in the pack).
 +- **Ordered tree culling (experimental, off)**, Game settings option `DM_VK_ORDERED` (live): compute `0f682a395b9c31aa` (`DrivePassShaderDefault.sharcb#BAHS@0x30738`, 32 threads a workgroup) takes instance ranges with an atomic add whose result it uses. NVIDIA launches a small dispatch's workgroups in index order and Adreno does not, so the ranges come out in another order each frame; nx2android (elkir0, `feat/switch2-mkw` 6ba0796, Galaxy Z Fold on an Adreno 840) found its main view losing one cell of trees (200-300 draws) in about 1 present of 7, and none in 40 with its dispatches serialized. With the option on, a direct dispatch of that shader with 2-64 workgroups runs one `vkCmdDispatchBase` per workgroup with a barrier between them (`vka_draw.c` `ordered_dispatch`; its pipelines carry `VK_PIPELINE_CREATE_DISPATCH_BASE_BIT`, `vka_pso.c`). Open: whether this tree also flickers on this host (the base-instance fix above resolved the flicker seen here), and its cost on the Adreno 740.
@@ -96,10 +97,10 @@ index 14a48f2..9cc7695 100644
  
  In the order they block. Line numbers are those of `dm/gfx/vk_android/vka_tex.c` at ba792d46.
 diff --git a/dm/games/0400C3F00006E000/game.tsv b/dm/games/0400C3F00006E000/game.tsv
-index ec7d9aa..66f7e4a 100644
+index ec7d9aa..dd28bf4 100644
 --- a/dm/games/0400C3F00006E000/game.tsv
 +++ b/dm/games/0400C3F00006E000/game.tsv
-@@ -82,3 +82,41 @@ aspect	21:9
+@@ -82,3 +82,44 @@ aspect	21:9
  aspect	4:3
  aspect	10:9
  aspect	1:1
@@ -127,6 +128,9 @@ index ec7d9aa..66f7e4a 100644
 +# pass, which runs every vertex shader a second time: Orbitals' finding on the same Thor (docs/reference/rendering.md "A vertex-heavy depth prepass in GMEM on Turnip"). Back in
 +# the menu in 0.1.12: its one run (0.1.9) was 48 s of menus and the title demo with no race in it, so it was never measured (README.md "Kart Native on the AYN Thor Max")
 +option	DM_VK_TU_SYSMEM	Render straight to memory (Turnip, experimental)	Draws every pass straight to memory instead of in tiles, which skips the extra geometry pass tiles need. Turnip only, next start	restart
++# For testing, off (vka_driver.c turnip_ir3, 0.1.17): IR3_SHADER_DEBUG=nopreamble. BananaNative-thor (gbazan92) on an AYN Thor with Turnip Gen8 V39: Ocarina of Time's GPU frame
++# 55.0 -> 48.4 ms at 4,600 small draws a frame; this game's shaders unpack their texture handles the same way
++option	DM_VK_IR3_NOPREAMBLE	Lighter per-draw shader setup (Turnip, for testing)	Stops the driver running a setup step before every draw, which made another game about 12% faster on a Thor. The first start after changing it compiles the shaders again. Turnip only, next start	restart
 +# For testing, off (vka_driver.c turnip_mode, 0.1.16): TU_DEBUG=nolrz. Swap2-Native's one run with it on an Adreno 830 had this game's GPU frame at 14.8 ms against about 17
 +option	DM_VK_TU_NOLRZ	Skip the coarse depth test (Turnip, for testing)	Turns off one of the driver's depth shortcuts, which made this game faster in one test on another phone. Turnip only, next start	restart
 +option	DM_VK_TU_PROFILED	Pick render mode by timing (Turnip, experimental)	Turnip times each pass both ways and keeps the faster one. Turnip only, next start. Render straight to memory wins over it	restart
@@ -280,7 +284,7 @@ index e64b279..f0c4992 100644
  void vka_present_picture_size(int cw, int ch, int *pw, int *ph);   // vka_present.c: the size in swapchain pixels a crop is shown at, 0 x 0 without a swapchain (present thread)
  uint64_t vka_refresh_ns(void);   // vka_present.c: the panel's refresh period in ns from display timing, 0 when not known (present thread)
 diff --git a/dm/gfx/vk_android/vka_ctl.c b/dm/gfx/vk_android/vka_ctl.c
-index 5ddf910..2f4892f 100644
+index 5ddf910..bd931d0 100644
 --- a/dm/gfx/vk_android/vka_ctl.c
 +++ b/dm/gfx/vk_android/vka_ctl.c
 @@ -64,12 +64,12 @@ double vka_env_slow(vka_envc *c, const char *key, double def) {
@@ -288,7 +292,7 @@ index 5ddf910..2f4892f 100644
                                          "DM_VK_NANSCAN_STEP", "DM_VK_NANSCAN_DRAWS", "DM_VK_NANSCAN_SERIAL", "DM_VK_NANSCAN_FS", "DM_VK_WORKER",
                                          "DM_VK_WORKER_FRAMES", "DM_VK_TEST_HANG", "DM_LSFG_DLL", "DM_FPS", "NXHOST_VK_SELFTEST", "DM_CTL", "DM_VK_PREWARM", "DM_VK_PREWARM_MAX", "DM_VK_PREWARM_FILE", "DM_VK_LC_GLOBAL",
 -                                        "DM_VK_PSO_ASYNC", "DM_VK_SPV_OVERRIDE", "DM_VK_TL_HOST", "DM_VK_KGSL_PERF", NULL};
-+                                        "DM_VK_PSO_ASYNC", "DM_VK_SPV_OVERRIDE", "DM_VK_TL_HOST", "DM_VK_KGSL_PERF", "DM_VK_TU_SYSMEM", "DM_VK_TU_PROFILED", "DM_VK_TU_NOLRZ", "DM_VK_MESH_LITE", NULL};
++                                        "DM_VK_PSO_ASYNC", "DM_VK_SPV_OVERRIDE", "DM_VK_TL_HOST", "DM_VK_KGSL_PERF", "DM_VK_TU_SYSMEM", "DM_VK_TU_PROFILED", "DM_VK_TU_NOLRZ", "DM_VK_IR3_NOPREAMBLE", "DM_VK_MESH_LITE", NULL};
  // Switches the replay reads again after a change (VKA_ENV, or at use); a table, so the log line can say which kind a key is
  static const char *const g_live[] = {"DM_VK_DRAW", "DM_VK_VRS_COARSE", "DM_VK_VRS_RATE", "DM_VK_VRS_PASSES", "DM_VK_STATS", "DM_VK_HANG_S", "DM_VK_HANG_EXIT", "DM_VK_FRAME_RATE", "DM_VK_FRAME_RATE_HOLD", "DM_VK_PCACHE_SAVE_S", "DM_VK_GPL_GIVEUP", "DM_VK_GPL_PROBE", "DM_VK_PREWARM_KEEP", "DM_VK_PRETRANSFORM", "DM_VK_FSR", "DM_VK_FSR_SHARP", "DM_VK_TEX_TRACK",
 -                                     "DM_VK_CHUNK", "DM_VK_PASS_CLEARS", "DM_VK_PASS_KEEP", "DM_VK_DYN_FILTER", "DM_VK_PROF", "DM_VK_ROWS", "DM_VK_SYNCLOG", "DM_VK_UBWC", "DM_VK_IMG_UPGRADE", "DM_VK_DONE_LAST", "DM_VK_AFF_REPLAY", "DM_VK_AFF_ALL",
@@ -503,10 +507,10 @@ index e453328..e59083f 100644
          VkCommandBuffer was = atomic_exchange(&vka_disp_pend, g_cb);
          if (was == g_cb) g_disp_saved++;   // the one the dispatch before this one left: never recorded
 diff --git a/dm/gfx/vk_android/vka_driver.c b/dm/gfx/vk_android/vka_driver.c
-index 920d425..6a9e743 100644
+index 920d425..9d469c0 100644
 --- a/dm/gfx/vk_android/vka_driver.c
 +++ b/dm/gfx/vk_android/vka_driver.c
-@@ -101,8 +101,26 @@ static void ubwc_hint(void) {
+@@ -101,8 +101,38 @@ static void ubwc_hint(void) {
  }
  // The game profile's turnip_env (dm/games/README.md): Turnip's own variables for this game, NAME=value words set before the driver reads them at its first device;
  // a name the environment sets (env.txt, the game's lines) keeps the environment's value
@@ -529,16 +533,29 @@ index 920d425..6a9e743 100644
 +        snprintf(g_tmode_note + o, sizeof g_tmode_note - o, "%sTU_AUTOTUNE_ALGO=%s (DM_VK_TU_PROFILED)%s", o ? "; " : "Turnip render mode: ", getenv("TU_AUTOTUNE_ALGO"), kept ? " (the environment's, kept)" : "");
 +    }
 +}
++// DM_VK_IR3_NOPREAMBLE=1 (Kart Native 0.1.17, from BananaNative-thor 962fab7): IR3_SHADER_DEBUG=nopreamble before Turnip loads. Mesa's ir3 hoists a shader's uniform work
++// into a preamble one wave runs once a draw; the translated shaders' preambles are long (texture handles unpacked from uniform buffers) and a draw of a few waves pays
++// it whole. Ocarina of Time on an AYN Thor (Adreno 740, Turnip Gen8 V39, 4,600 draws a frame): GPU 55.0 -> 48.4 ms. Mesa adds the flag to every shader's hash, so
++// the first start after a change compiles every pipeline again. A player's own IR3_SHADER_DEBUG is kept
++static char g_ir3_note[96];
++static void turnip_ir3(void) {
++    const char *e = getenv("DM_VK_IR3_NOPREAMBLE");
++    if (!e || atoi(e) <= 0) return;
++    int kept = getenv("IR3_SHADER_DEBUG") != NULL; if (!kept) setenv("IR3_SHADER_DEBUG", "nopreamble", 0);
++    snprintf(g_ir3_note, sizeof g_ir3_note, "ir3 (DM_VK_IR3_NOPREAMBLE): IR3_SHADER_DEBUG=%s%s", getenv("IR3_SHADER_DEBUG"), kept ? " (the environment's, kept)" : "");
++}
  static void turnip_env(void) {
 +    turnip_mode();
++    turnip_ir3();
      char w[256]; snprintf(w, sizeof w, "%s", DM_GAME_TURNIP_ENV); size_t o = 0;
      for (char *sv, *t = strtok_r(w, " ", &sv); t; t = strtok_r(NULL, " ", &sv)) {
          char *eq = strchr(t, '='); if (!eq) continue; *eq = 0;
-@@ -113,6 +131,7 @@ static void turnip_env(void) {
+@@ -113,6 +143,8 @@ static void turnip_env(void) {
  void vka_driver_notes(void) {   // at device creation, once the log is open
      if (g_ubwc_note[0]) { VLOG("%s", g_ubwc_note); g_ubwc_note[0] = 0; }
      if (g_tenv_note[0]) { VLOG("%s", g_tenv_note); g_tenv_note[0] = 0; }
 +    if (g_tmode_note[0]) { VLOG("%s", g_tmode_note); g_tmode_note[0] = 0; }
++    if (g_ir3_note[0]) { VLOG("%s", g_ir3_note); g_ir3_note[0] = 0; }
  }
  
  static void *driver_open(void) {
@@ -1814,7 +1831,7 @@ index 0000000..9659441
 +    return 0;
 +}
 diff --git a/docs/advanced_settings.tsv b/docs/advanced_settings.tsv
-index 6b7a570..2d6afd9 100644
+index 6b7a570..b3fd384 100644
 --- a/docs/advanced_settings.tsv
 +++ b/docs/advanced_settings.tsv
 @@ -148,6 +148,7 @@ DM_LSFG_DLL	developer	Diagnostics			text			both
@@ -1856,7 +1873,15 @@ index 6b7a570..2d6afd9 100644
  DM_VK_GPUPROF_LIST	developer	Diagnostics			text			both							
  DM_VK_GPUPROF_PSTATS	developer	Diagnostics			text			both							
  DM_VK_GPUPROF_SPLIT	developer	Diagnostics			text			both							
-@@ -655,7 +662,10 @@ DM_VK_MESH_EMU_BAR	developer	Graphics			text			both
+@@ -627,6 +634,7 @@ DM_VK_IND_PEEK	developer	Diagnostics			text			both
+ DM_VK_IND_PEEK_LINES	developer	Diagnostics			text			both							
+ DM_VK_INSTANCE	advanced	Performance	Instanced draws		toggle			game		Game settings > Instanced draws					
+ DM_VK_INSTANCE_FAST	developer	Diagnostics			text			both							
++DM_VK_IR3_NOPREAMBLE	developer	Graphics			text			both							
+ DM_VK_KGSL_FILTER	developer	Graphics			text			both							
+ DM_VK_KGSL_PERF	developer	Diagnostics			text			both							
+ DM_VK_LAYER	advanced	Graphics	Shaders while playing		toggle			game		Game settings > Shaders while playing					
+@@ -655,7 +663,10 @@ DM_VK_MESH_EMU_BAR	developer	Graphics			text			both
  DM_VK_MESH_EMU_BATCH	developer	Graphics			text			both							
  DM_VK_MESH_EMU_MB	developer	Graphics			text			both							
  DM_VK_MESH_EMU_RESET	developer	Graphics			text			both							
@@ -1867,7 +1892,7 @@ index 6b7a570..2d6afd9 100644
  DM_VK_MESH_LOG	developer	Diagnostics			text			both							
  DM_VK_MESH_PREPASS_DEPTH	developer	Graphics			text			both							
  DM_VK_MESH_PREPASS_SIDE	developer	Graphics			text			both							
-@@ -680,6 +690,9 @@ DM_VK_OCCLUSION	developer	Graphics			text			both
+@@ -680,6 +691,9 @@ DM_VK_OCCLUSION	developer	Graphics			text			both
  DM_VK_ONE_LANE	developer	Graphics			text		The game profile's one-lane shaders with Qualcomm's driver, none with others	both							
  DM_VK_ONE_LANE_BASE	developer	Graphics			text			both							
  DM_VK_OQ_SPLIT_PASS	developer	Diagnostics			text		1 with Qualcomm's driver when the game profile asks for it, 0 otherwise	both							
@@ -1877,7 +1902,7 @@ index 6b7a570..2d6afd9 100644
  DM_VK_OVERLAY	developer	Graphics			text			both							
  DM_VK_PACE_LOG	developer	Diagnostics			text			both							
  DM_VK_PACE_PROF	developer	Diagnostics			text			both							
-@@ -728,6 +741,7 @@ DM_VK_PREWARM_OVERLAP	developer	Graphics			text			both
+@@ -728,6 +742,7 @@ DM_VK_PREWARM_OVERLAP	developer	Graphics			text			both
  DM_VK_PREWARM_SEED	developer	Graphics			text			both							
  DM_VK_PREWARM_WHY	developer	Diagnostics			text			both							
  DM_VK_PROF	developer	Diagnostics			text			both							
@@ -1885,7 +1910,7 @@ index 6b7a570..2d6afd9 100644
  DM_VK_PRUNE_MS	developer	Graphics			text			both							
  DM_VK_PSO_ASYNC	advanced	Performance	Background pipelines		toggle			game		Game settings > Background pipelines					
  DM_VK_PSO_FAIR_MS	developer	Performance			text			both							
-@@ -812,6 +826,9 @@ DM_VK_TL_POLL	developer	Diagnostics			text			both
+@@ -812,6 +827,9 @@ DM_VK_TL_POLL	developer	Diagnostics			text			both
  DM_VK_TSCAL	developer	Diagnostics			text			both							
  DM_VK_TS_LOG	developer	Diagnostics			text			both							
  DM_VK_TS_TICK	developer	Graphics			text			both							
@@ -1944,7 +1969,7 @@ index 60e761f..85927fe 100644
  ## NVN objects
  
 diff --git a/docs/env_switches.tsv b/docs/env_switches.tsv
-index 3f4b098..020f1a2 100644
+index 3f4b098..e57e2c7 100644
 --- a/docs/env_switches.tsv
 +++ b/docs/env_switches.tsv
 @@ -146,6 +146,7 @@ DM_LSFG_DLL	path	`=<file>` (Android, restart) the `Lossless.dll` frame generatio
@@ -1986,7 +2011,15 @@ index 3f4b098..020f1a2 100644
  DM_VK_GPUPROF_LIST	diagnostic	`1` (Android, live, off) with `DM_VK_GPUPROF`, logs every step of the timed frame in order (source line, draws, ops, pass)
  DM_VK_GPUPROF_PSTATS	diagnostic	`1` (Android, live, off) with `DM_VK_GPUPROF`, each draw call of the profiled frame inside a pipeline statistics query: `gpu prof pstats` lines with the frame's input primitives, vertex and fragment shader invocations and primitives into and out of clipping (those rejected wholly outside the view volume), the draws wholly outside the view and those partly so, which of them draw a mesh also drawn at the other viewport (split screen), and the shader pairs and passes that lose the most primitives; `2` also lists each wholly-outside draw
  DM_VK_GPUPROF_SPLIT	diagnostic	`=<n>` (Android, live, 0 = off) with `DM_VK_GPUPROF`, ends each render pass of the timed frame after every n draws and opens it again (loadOp LOAD), so each step times n draws (one with n = 1): `gpu prof split:` lines give each vertex / pixel key pair and each pixel key its GPU time above the pass shape's cheapest step (the split's own load / store). The timed frame itself gets much slower
-@@ -653,7 +660,10 @@ DM_VK_MESH_EMU_BAR	switch	`0` (Android, live; default 1, with `DM_VK_BAR_KEEP`)
+@@ -625,6 +632,7 @@ DM_VK_IND_PEEK	diagnostic	`1` (Android, live) logs each indirect draw's argument
+ DM_VK_IND_PEEK_LINES	diagnostic	`=<n>` (Android, live) with `DM_VK_IND_PEEK`, how many ordinary lines are logged (default 200)
+ DM_VK_INSTANCE	switch	`1` (Android, live, off; Game settings › Instanced draws) runs of direct indexed draws that repeat one mesh and move only one vertex and one pixel uniform block by the same amount are drawn as one instanced draw with instanced shader variants
+ DM_VK_INSTANCE_FAST	diagnostic	`0` (Android, with `DM_VK_INSTANCE`, default 1) a draw joins an instanced run only through the full path (the descriptor walk), never by the fast comparison of its uniform slots
++DM_VK_IR3_NOPREAMBLE	switch	`1` (Android, restart; Kart Native, off; from BananaNative-thor) sets `IR3_SHADER_DEBUG=nopreamble` before Turnip loads (`vka_driver.c` `turnip_ir3`): a shader's uniform work runs in its waves instead of a one-wave preamble paid once a draw. The first start after a change compiles every pipeline again. Game settings > Lighter per-draw shader setup; an `IR3_SHADER_DEBUG` of the player's own wins
+ DM_VK_KGSL_FILTER	switch	`0` (Android, restart, default 1) leaves the Vulkan driver's own kernel calls as they are; with 1 the libraries the driver brings call `ioctl` through the host, which creates their kernel contexts with `KGSL_CONTEXT_PWR_CONSTRAINT` and drops their power-constraint calls on the queue's contexts while the KGSL GPU clock floor is above 0 ([frame-rate.md](reference/frame-rate.md#a-kgsl-gpu-clock-floor-the-driver-never-lets-apply))
+ DM_VK_KGSL_PERF	diagnostic	`=<group>:<countable>[,…]` (Android with KGSL, restart, off; up to 24) reserves those GPU performance counters through the kernel (`IOCTL_KGSL_PERFCOUNTER_GET`; KGSL group ids, Mesa's `a7xx_perfcntrs.xml` countables) and logs their increase a frame after each pace line (`kgsl perf up to frame …`), whole-GPU counts (`vka_dev.c` `vka_kgsl_perf`); KGSL refuses the reads (EPERM) until `/sys/class/kgsl/kgsl-3d0/perfcounter` is 1, which `adb shell` may write (0 again at boot)
+ DM_VK_LAYER	switch	`0` (Android, restart, on; needs `DM_VK_LAYER_DIR` or `DM_TEMP`) no run-time shader layer: a shader the prepared library lacks is only noted (`[shaders-missing]`, `missing_shaders.tsv`) and its draws stay skipped; on, the host also writes the program's stages as requests to `<layer folder>/req/` (`DM_VK_LAYER_DIR`, else `$DM_TEMP/shader_layer`), the app's packer builds them (`dm/gfx/tools/shader_layer.py`) into `<layer folder>/lib/v-<DMSH_VK_CHAIN>/dmsh_vk.lib`, which the host maps when it appears and resolves the skipped programs again (the prepared library's entries win; a pack with no library at all then plays with an empty one, every shader from the layer, where with `0` nothing is drawn; android/SHADERS.md, Shaders the library lacks)
+@@ -653,7 +661,10 @@ DM_VK_MESH_EMU_BAR	switch	`0` (Android, live; default 1, with `DM_VK_BAR_KEEP`)
  DM_VK_MESH_EMU_BATCH	switch	`=<n>` (Android, live; unset: adaptive) the most mesh draws one batch of mesh draws through compute takes (1 to 128). Unset it is 128, half the size a submission was made with (down to 8) after that submission's largest batch asked for more arena than the arena's limit (`maxStorageBufferRange` or `DM_VK_MESH_EMU_MB`), and doubled again after 64 submissions whose largest batch stayed within a third of it, but never back to a size that outgrew it in this run (`vka_memu.c` `vka_memu_batch_cap`); fewer draws a batch means more look-aheads and render passes split for one
  DM_VK_MESH_EMU_MB	switch	`=<MiB>` (Android, live at the next arena) the most arena one batch of mesh draws through compute may take (one submission's before `DM_VK_MESH_EMU_RESET`), and never more than the device's `maxStorageBufferRange` (128 MiB on Turnip) (default 256; it starts at 16 MiB and grows when a submission asked for more)
  DM_VK_MESH_EMU_RESET	switch	`0` (Android, live; default 1) mesh draws through compute hand out their arena across the whole submission, as before 2026-11-22; with 1 each batch hands it out from its start (the counter cleared before the batch's first full barrier), so the arena holds the largest batch, not every batch of a submission: Ocarina of Time's Hyrule Field asked for 139.6 MiB in a submission, past Turnip's 128 MiB `maxStorageBufferRange`, and lost mesh workgroups (`vka_memu_draw.inc` `memu_restart`)
@@ -1997,7 +2030,7 @@ index 3f4b098..020f1a2 100644
  DM_VK_MESH_LOG	diagnostic	`1` (Android) logs each task / mesh / pixel shader triple of a mesh draw once, with its first draw's workgroup count and whether the mesh shader has per-primitive outputs
  DM_VK_MESH_PREPASS_DEPTH	switch	`0` (Android, live) the `mesh_prepass_cut` workaround without its depth draw: the colour pass tests LEQUAL instead of EQUAL and the foliage writes no depth and has no cut-out, the old form (default `1`: the prepass's depth drawn with the colour pass's mesh module, [rendering.md](reference/rendering.md#depth-only-mesh-prepass-drawn-as-spikes-on-qualcomms-driver))
  DM_VK_MESH_PREPASS_SIDE	switch	`0` (Android, live) with the `mesh_prepass_cut` workaround, a cut prepass draw whose task or mesh shader writes guest memory is not run at all, as before (default `1`: run with rasterizer discard, so its writes happen and nothing is rasterized; without them the colour pass of those plants drew nothing, [rendering.md](reference/rendering.md#depth-only-mesh-prepass-drawn-as-spikes-on-qualcomms-driver))
-@@ -678,6 +688,9 @@ DM_VK_OCCLUSION	switch	`0` (Android, read once at the first samples-passed reset
+@@ -678,6 +689,9 @@ DM_VK_OCCLUSION	switch	`0` (Android, read once at the first samples-passed reset
  DM_VK_ONE_LANE	switch	`=1` (Android, restart) runs the profile's `subgroup_one_lane` shaders' subgroup operations as one-invocation subgroups on any driver, not only Qualcomm's own (`VK_DRIVER_ID_QUALCOMM_PROPRIETARY`, the default); `0` turns the profile's off on every driver; `=<key>[,<key>...]` adds those shaders on any driver (where the profile's are off, those only); `=1,<key>[,<key>...]` both
  DM_VK_ONE_LANE_BASE	switch	`0` (Android, restart; default 1) a compute shader whose subgroup operations run as one-invocation subgroups takes its base module, not its `DMSH_VK_MOD_SHUFFLE_LDS` one (which addresses whole subgroups through `SubgroupId`), and a module that addresses whole subgroups is not rewritten as one-invocation subgroups; `0` both as before
  DM_VK_OQ_SPLIT_PASS	diagnostic	0 or 1 to override closing a depth pass after an active occlusion query is reported. On Qualcomm when the game profile's `occlusion_split_pass` is on (Ocarina of Time's is off: it cost 2.3x the GPU time on an Adreno 840, so that game offers it as Game settings › Game › Keep cave walls (Qualcomm), also a live switch in the in-game panel's General tab). Live.
@@ -2007,7 +2040,7 @@ index 3f4b098..020f1a2 100644
  DM_VK_OVERLAY	switch	`0` (Android, live, 1) the launcher's overlay (build tag, frame rate and its items) is shown by Android views over the game instead of being drawn by the present into the game's images (`vka_present.c` `ovl_draw`; the views made the app's window draw and the compositor blend a second changing layer, issue #34)
  DM_VK_PACE_LOG	diagnostic	`=<ms>` (Android, live, 5000) a `[vk] pace` line every that many ms: intervals, fps, GPU busy and span p50/p90, the replay's recording and its CPU time, draws, GPU clock floor, ADPF mode, window rate and panel refresh, thermal status and headroom, CPU clocks; `0` off; and a `[vk] pace cost` line: the recording split into draws, texture prepare, submission start, commit and other records, the replay and encoder threads' time on a core, waiting for one and their switches, the encoder's time by kind of call, the draw path by phase (`DM_VK_PACE_PROF`)
  DM_VK_PACE_PROF	diagnostic	`=<n>` (Android, live: the next submission, 16) with `DM_VK_PACE_LOG`, one draw in n is timed by phase for the `[vk] pace cost` line (ten counter reads in such a draw); `0` none (the line then has no draw path part); `DM_VK_PROF=1` times every draw
-@@ -726,6 +739,7 @@ DM_VK_PREWARM_OVERLAP	switch	`1` (Android, restart, 0 on every driver) every bac
+@@ -726,6 +740,7 @@ DM_VK_PREWARM_OVERLAP	switch	`1` (Android, restart, 0 on every driver) every bac
  DM_VK_PREWARM_SEED	switch	`0` (Android, restart, 1) leaves the profile's seed list (`dm/games/<id>/vk_prewarm.bin`, compiled into the host) out of the prewarm list: a first start then makes ahead only what earlier runs on this device made
  DM_VK_PREWARM_WHY	diagnostic	`=<n>` (Android, 64; `0` none): for the first n pipelines the frame path makes, a log line saying why the prewarm list did not have them (no record with their shaders, or the fields in which the nearest record differs)
  DM_VK_PROF	diagnostic	`1` (Android, live: the next submission, off) times the draw recording path's steps (resolve, layout, pipeline, sets, vertex buffers, draw; set writes and pushes) per draw and adds them to the replay statistics line
@@ -2015,7 +2048,7 @@ index 3f4b098..020f1a2 100644
  DM_VK_PRUNE_MS	switch	`=<ms>` (Android, live, default 0: all at once) the most replay-thread time one frame gives to texture cache evictions; a prune (from the limit down a sixteenth, about 900 images in Mario Kart World at a 2300 MiB limit) took 0.8-1.2 s in one frame on Turnip (Adreno 740), with a budget its evictions go on in the next frames until the target is reached (docs/reference/memory.md "A texture cache prune that holds one frame for a second")
  DM_VK_PSO_ASYNC	switch	`=<n>` (Android, restart, 0; at most 4) threads that make the graphics pipelines the frame path misses (a cache-only try still runs on the frame path), their draws skipped until made, so a new pipeline costs no frame wait; `0` off: the frame waits for it. Mesh pipelines stay on the frame path; compute pipelines go to the same threads (`DM_VK_CS_ASYNC`). With GPL off (a driver that refuses libraries, as Qualcomm's on the Adreno 840) there is no cache-only try, so a pipeline the pipeline cache already holds is made in the background too and its draws skipped for a moment. The threads run at nice 10
  DM_VK_PSO_FAIR_MS	switch	`=<ms>` (Android, restart, 2000; `0` never) with `DM_VK_PSO_ORDER` on: how long the oldest pipeline the asynchronous threads have queued waits before it takes turns with the cheapest, the turns sharing the compile time about equally (`vka_psogate.h` vkpg_take_oldest)
-@@ -810,6 +824,9 @@ DM_VK_TL_POLL	diagnostic	`1` (Android, live, off) the host's waits for the repla
+@@ -810,6 +825,9 @@ DM_VK_TL_POLL	diagnostic	`1` (Android, live, off) the host's waits for the repla
  DM_VK_TSCAL	diagnostic	`=<n>` (Android, live, 0 = off) for the next n submissions, one `gpu clock:` line with the host's times beside the GPU's own (`vka_exec.c` `cal_log`): from the first part's submit, when each part was handed to the queue and when the submission's completion was processed (the time the game reads as a frame's GPU end); on the GPU's clock, when it began each part and how long it ran. The host span less the GPU span is time that is not GPU time: the wait before the GPU began plus the wait before the host saw its end; with `VK_KHR_calibrated_timestamps` (or the EXT form) the line tells the two apart
  DM_VK_TS_LOG	diagnostic	`=<n>` (Android, at start) logs the first n submissions that carry timestamp reports (`ts log` lines): the completion time, how many reports and the span between the first and the last, and for the first four and the last report its address, its time relative to the completion, its submission slot and (`completion`) whether it took the completion time because no segment query could be read; shows what a game that subtracts two reports reads
  DM_VK_TS_TICK	switch	`0` (Android, live until the measure is in, default 1) GPU times keep the driver's `timestampPeriod` when the timestamp tick measured against the host clock is more than 2 % off it (`vka_tstick.h`, `vka_exec.c` `tick_sample`: five windows of 2 s, each a submission's last timestamp against the host time its completion was processed). By default the measured tick is used from then on for the pace and `[longframe]` lines, the frame statistics, `DM_VK_GPUPROF` and the segment timestamps a game reads; the log says `GPU time: the driver reports … a timestamp tick, but …`
