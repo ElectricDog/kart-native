@@ -1,3 +1,3 @@
 ## What's new
 
-- **Fix for the freezes with Limit texture memory on:** each time the game dropped old textures to stay under the limit, one frame took 0.5-1.4 seconds (about 23 times in a 14-minute Grand Prix). Dropping them is now done in one pass. The fix comes from D2N, another Mario Kart World build on Banana Native.
+- **Skip the coarse depth test (Turnip, for testing, off):** a new Game settings switch that turns off one of the driver's depth shortcuts. Swap2-Native, another Banana Native fork, saw this game's GPU time drop about 13% with it in one run on a different phone. Not yet measured on a Thor. Takes effect at the next start.
