@@ -1,3 +1,3 @@
 ## What's new
 
-- **Lighter per-draw shader setup (Turnip, for testing, off):** a new Game settings switch. It stops the driver running a setup step before every draw. BananaNative-thor, a Banana Native fork for the AYN Thor, measured Ocarina of Time about 12% faster on the GPU with it on the same Thor and driver. Not yet measured in Mario Kart World. The first start after changing it compiles the shaders again, so expect stutter in that first session.
+- **Textures in storage (on by default):** the game's large texture memory now lives in a file on storage instead of RAM, so Android stops pushing memory into swap during long sessions like a Grand Prix. From Asterwake, another Banana Native fork tuned on the AYN Thor, where this game used 1.5 GB less RAM, swapped nothing and ran a little faster in its menus. It writes a few GB to storage per session. Game settings, takes effect at the next start.
