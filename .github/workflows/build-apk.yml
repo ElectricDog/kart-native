@@ -102,6 +102,14 @@ jobs:
           unzip -q -o dl/assets/pack/python.zip -d stage/python
           ls -la stage/lib; ls stage/python; test -f stage/python/lib/python3.14/os.py
 
+      - name: The setup button's driver is still the file the app expects
+        run: |
+          src=bn/android/app/src/main/java/dev/nxnative/android/KartSetup.java
+          url=$(grep -oE 'https://[^"]+\.zip' "$src"); sha=$(grep -oE 'DRIVER_SHA256 = "[0-9a-f]{64}"' "$src" | cut -d'"' -f2)
+          curl -sSfL --retry 3 -o driver.zip "$url"
+          echo "$sha  driver.zip" | sha256sum -c -
+          unzip -p driver.zip meta.json || unzip -p driver.zip '*/meta.json'
+
       - name: Build the APK
         working-directory: bn/android/app
         run: |
