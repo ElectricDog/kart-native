@@ -1,9 +1,13 @@
 name: turnip-lowreg
-# By hand: the test driver in drivers/turnip-lowreg, with and without its patch, as workflow artifacts. Publishes nothing.
+# By hand: the test driver in drivers/turnip-lowreg, with and without its patch, as workflow artifacts; `attach` also adds both to a release.
 on:
   workflow_dispatch:
+    inputs:
+      attach:
+        description: release tag to attach the zips to (empty publishes nothing)
+        default: ''
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -78,3 +82,9 @@ jobs:
         with:
           name: turnip-thor-${{ matrix.kind }}
           path: turnip-thor-*.zip
+      - name: Attach to a release
+        if: inputs.attach != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.attach }}
+        run: gh release upload "$TAG" "turnip-thor-$KIND.zip" --repo "${{ github.repository }}" --clobber
