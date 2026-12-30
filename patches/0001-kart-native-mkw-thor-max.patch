@@ -53,11 +53,24 @@ index c4bb932..1311843 100644
          if (o.containsKey("repo")) l.add(UpdateCheck.github(o.get("repo")));
          if (o.containsKey("forgejo")) l.add(UpdateCheck.forgejo(o.get("forgejo")));
          if (o.containsKey("url")) {
+diff --git a/android/app/src/main/res/values/strings.xml b/android/app/src/main/res/values/strings.xml
+index 96695c4..bfa1d3a 100644
+--- a/android/app/src/main/res/values/strings.xml
++++ b/android/app/src/main/res/values/strings.xml
+@@ -1220,7 +1220,7 @@
+     <string name="prepare_copying_progress">Copying %1$s: %2$s of %3$s GiB (%4$d %%)\n%5$s\n\nKeep the app open. The copy goes to the app\'s own storage, so it needs no All files access.</string>
+     <string name="game_turnip_slow_note">Turnip drivers run this game slowly (low performance). A Qualcomm driver, such as 891.14, or System is faster.</string>
+     <string name="game_aspect_native_laid_out">" (native: cameras and menus laid out for %1$s)"</string>
+-    <string name="game_hold60_text">Off: the game drops to 30 fps when it cannot keep 60, as on the console. On: the game always runs its 60 fps mode and Banana Native does not hold frames, so it never drops to 30; the frame rate is less even and the game runs a little slower while under 60. Only with the 60 fps cap</string>
++    <string name="game_hold60_text">Off: the game drops to 30 fps when it cannot keep 60, as on the console. On: every frame is shown as soon as it is ready and the game keeps its normal speed down to 30 fps, so it never drops straight to 30; the frame rate is less even while under 60. Only with the 60 fps cap</string>
+     <string name="game_present_only_note">Experimental for this game: the cap only limits how often the picture is shown, not the game itself. Expect bugs (for example the game running slower or faster).</string>
+ 
+     <!-- second sweep: folders, packs, mapping, controls, profile -->
 diff --git a/dm/games/0400C3F00006E000/README.md b/dm/games/0400C3F00006E000/README.md
-index 14a48f2..64acc89 100644
+index 14a48f2..c927207 100644
 --- a/dm/games/0400C3F00006E000/README.md
 +++ b/dm/games/0400C3F00006E000/README.md
-@@ -225,6 +225,39 @@ Current (2026-11-13, branch `mkw-wide`). Game settings > Aspect ratio lists 21:9
+@@ -225,6 +225,42 @@ Current (2026-11-13, branch `mkw-wide`). Game settings > Aspect ratio lists 21:9
  - **Not done:** the HUD of a split screen is not moved to its half of the picture (mkw-recomp does); no movie detection (a movie pane that covers the canvas keeps the whole picture, so a 16:9 movie would be stretched to a wider or narrower picture); content a 2D layout draws outside its 16:9 canvas (the character grid's off-canvas rows) shows in a narrower picture, as in Ocarina of Time; the picture is read at the start only.
  - Pack: the rewrite has five more gates, so the pack needs Prepare again before this ships.
  
@@ -90,6 +103,9 @@ index 14a48f2..64acc89 100644
 +- **From Swap2-Native (mamcjr / seedds, a Banana Native fork, 0.2.3-beta of 2026-12-06):** this game at 26-51 fps in Time Trials on a POCO F7 Ultra (Adreno 830, Turnip Gen8 V39); its own Mesa build (Swap2-Turnip: shaders other Turnips fail on, subgroup shuffles as broadcasts); the KGSL clock floor at 100 % held its GPU p95 at 19.3 ms against 22-23 (the Thor's GPU already reads 680 / 680 MHz throughout); one `TU_DEBUG=nolrz` run at 47.7 fps and GPU p50 14.8 ms against 41-43 fps and about 17 (one run, "to be repeated"): here Game settings > Skip the coarse depth test (`DM_VK_TU_NOLRZ`, 0.1.16), open: measured on the Thor. Its device losses with the clock floor (4 of 16 runs) have not been seen on the Thor.
 +- **From BananaNative-thor (gbazan92, a Banana Native fork for the AYN Thor, 2026-11-27 to 11-29, Ocarina of Time):** `IR3_SHADER_DEBUG=nopreamble` on by default on Turnip: Mesa's ir3 runs a shader's hoisted uniform work (250-680 instructions in the translated pixel shaders, the texture handles unpacked from uniform buffers) in one wave once a draw, which a draw of a few waves pays whole; Kokiri Forest on the Thor with Turnip Gen8 V39, 4,600 draws: GPU 55.0 → 48.4 / 49.8 ms p50 / p90, the KGSL counters with `HLSQ_BUSY` at 97 %. Here Game settings > Lighter per-draw shader setup (`DM_VK_IR3_NOPREAMBLE`, 0.1.17, off), open: measured on this game (1,400-2,400 draws a frame). Mesa hashes the flag into every shader, so the first start after a change compiles every pipeline again. Its other work (an adaptive occlusion query cap, mesh emulation batching) is for Ocarina.
 +- **From Asterwake (Link-248, a Banana Native fork tuned on a 16 GB AYN Thor, 1.0.13 of 2026-12-09):** texture pools of 64 MiB or more in an unlinked file for every game (292cffe): this game on the Thor, 12 min in its menus, 4.6 GiB anonymous and 0.85 GiB swapped against 3.1 GiB and none, fps median 37.1 → 39.3, `MemAvailable` 2.8 → 4.7 GB, 3.8 GB written in 13 minutes. Here Game settings > Textures in storage (`DM_MEM_TEX_FILE`, 0.1.18, recommended on); open: a Grand Prix with it, and whether the 2,560 MiB ceiling can go up with it. Its own Thor Turnip (Mesa 944ddb8 with a quick-compile cap for the pipeline libraries a draw waits on, a lazy pipeline cache, a no-wait-after-occlusion-query build and sparse residency images) is built and measured for Ocarina of Time and Kirby Air Riders; its Mario Kart World profile is upstream's, and its Texture detail Softer default for this game is upstream `tex_soft`.
++- **Banana Native 27a1e63f (2026-12-20, `preamble_raw_loads`: a straight-line vertex shader's pool-table lookups hoisted into the uniform preamble):** not ported. Upstream's own count: 0 of this game's vertex shaders rewritten (713 of 802 in Ocarina of Time, +39 % there on an Adreno 830), so here it would only change the Vulkan chain and make every player prepare the library again. This chain still has `replay_raw_loads` for those shaders.
++- **Hold 60 fps without slow motion (0.1.19, from Banana Native dfcc464b and 1fb414f7, fps_steps part only):** with Hold 60 on the host asks for one refresh a present and runs one or two of the game's fixed updates as elapsed time asks, so game time = real time down to 30 fps; before, one update a frame (the 48.5 fps Grand Prix of 0.1.13 ran at about 81 % speed). Upstream on a 12 GB AYN Thor (1.9.0, Turnip R4): 600 and 602 updates in 323 and 370 frames of 10.0 s; the Time Trials clock kept 99.9 % of real time at 40 fps. The log counts them (`fixed steps: scheduled N updates in M frames`). Under a 30 cap a 60 Hz clip gets the same schedule. Not ported: its limits between 30 and 60, and sead's floating-point step (other games). `t_fpslock` passes on x86 Linux with a platform shim. Off by default here; open: a Grand Prix on the Thor Max.
++- **Open, from Banana Native (not ported):** the haze flicker cut (bd04e020: distant haze thick for one picture in four to eight; checked upstream on 1.9.0, on 1.8.0 by disassembly only) changes the rewritten module, so the game has to be prepared again. Turnip v27.0.0-R4 had no whole-screen flashes on Adreno 740 where R3 had 14 in 743 samples. Asterwake 2.0.0's own table for this game on a 16 GB Thor: 47 fps typical, 38 in heavy moments.
 +- **Mesh look-ahead past render target changes (`DM_VK_MESH_EMU_RT=1`, off; measured slower, not offered in Game settings):** the mesh look-ahead stopped at every SET_RT, and with `DM_VK_PASS_KEEP` a mesh draw after one found no entry and was counted as a split. With the switch the look-ahead goes on past one of the same targets for draws whose task and mesh shaders write no memory and sample none of the pass's targets (such a SET_RT is where NVN games expect the pass's depth writes to be seen by texture reads, as the draw path's depth sampling rule takes it), and past one of other targets for draws that sample no texture (`vka_exec.c` `memu_rt_cross`). Thor Max, Kart Native 0.1.6, T30, Hold 60 fps, two races (2026-12-04): per frame 4 batches instead of 13, 1 split instead of 11, 14 compute barriers instead of 40, 161 full barriers instead of 171, about 106 target changes crossed; but still 112 render passes a frame (most of the 11 "splits" were passes that ended at that draw anyway, over other targets), the same GPU time (`DM_VK_GPUPROF`: 14.9 ms median, 17.9 p90, against 14.8 / 17.9), and slower: 53.2 fps at 1,450 draws against 55.5 (three 0.1.5 races agreed within 0.2), with frames over 30 ms 141 instead of 31 and the replay thread blocked over 10 ms in 134 long frames instead of 17 (open: on what; not a command buffer slot, the encoder or a new arena). No picture problem was reported.
 +- **Per-dispatch GPU time:** `DM_VK_GPUPROF_DISP=1` with `DM_VK_GPUPROF` ends every dispatch of the timed frame in a full barrier, so the `by compute shader` line times each shader. Thor Max, 0.1.6, 140 race frames (2026-12-04): about 100 dispatches a frame, 2.5 ms in all with the extra barriers. The costliest: `884e450372cf9ea3` (`DrivePassShaderDefault.sharcb#BAHS@0x98590`, workgroups 4x4x4, 2,304 bytes of shared memory) 0.58 ms a frame in one dispatch of 66 workgroups; `2a89b6d4df731b8d` (`#BAHS@0xaca28`, 64 threads, 49,152 bytes of shared memory: over the Adreno 740's 32 KiB, so in the shared memory spill buffer) 0.26 ms in 6.5 one-workgroup dispatches; then `8f3581eb40d8ce71`, `faf9f53026b7cc43` and `700fc07fb0982e08` (2,560 workgroups each) 0.06-0.09 ms each. Open: why `884e450372cf9ea3` costs 0.58 ms (its translated code, in the pack).
 +- **Ordered tree culling (experimental, off)**, Game settings option `DM_VK_ORDERED` (live): compute `0f682a395b9c31aa` (`DrivePassShaderDefault.sharcb#BAHS@0x30738`, 32 threads a workgroup) takes instance ranges with an atomic add whose result it uses. NVIDIA launches a small dispatch's workgroups in index order and Adreno does not, so the ranges come out in another order each frame; nx2android (elkir0, `feat/switch2-mkw` 6ba0796, Galaxy Z Fold on an Adreno 840) found its main view losing one cell of trees (200-300 draws) in about 1 present of 7, and none in 40 with its dispatches serialized. With the option on, a direct dispatch of that shader with 2-64 workgroups runs one `vkCmdDispatchBase` per workgroup with a barrier between them (`vka_draw.c` `ordered_dispatch`; its pipelines carry `VK_PIPELINE_CREATE_DISPATCH_BASE_BIT`, `vka_pso.c`). Open: whether this tree also flickers on this host (the base-instance fix above resolved the flicker seen here), and its cost on the Adreno 740.
@@ -150,10 +166,45 @@ index ec7d9aa..e901895 100644
 +low_ram_img_cache_max_mb	2560
 +option	DM_VK_LOW_RAM	Limit texture memory	Keeps at most about 2.5 GB of textures loaded and drops the oldest ones first, so long sessions do not run the device out of memory. Next start	restart
 diff --git a/dm/gfx/nvn/hle_nvn.c b/dm/gfx/nvn/hle_nvn.c
-index 04abd2e..c101888 100644
+index 04abd2e..dfc8920 100644
 --- a/dm/gfx/nvn/hle_nvn.c
 +++ b/dm/gfx/nvn/hle_nvn.c
-@@ -3549,8 +3549,9 @@ NVN(nvnCommandBufferSetSampleMask, void, NVNcommandBuffer *c, int m) { (void)c;
+@@ -1941,10 +1941,14 @@ NVN(nvnWindowInitialize, NVNboolean, NVNwindow *w, const NVNwindowBuilder *b) {
+         o->ntex && o->tex[0] ? (int)CTX(o->tex[0])->d.width : 0, o->ntex && o->tex[0] ? (int)CTX(o->tex[0])->d.height : 0, o->ntex && o->tex[0] ? CTX(o->tex[0])->d.format : 0);
+     return 1;
+ }
++// The framework mirrors its simulation count into the window's interval. While Hold 60 fps schedules the updates (hle_fpslock.c steps_tick) the requested interval is kept for
++// readback only: no wait for it, no log line for each change (upstream dfcc464b)
++static int g_steps_fast_stub;
++__attribute__((weak)) int dm_fps_steps_fast(void) { return g_steps_fast_stub; }
+ static int window_interval(const win_t *o);
+ NVN(nvnWindowGetPresentInterval, int, const NVNwindow *w) { return window_interval((const win_t *)w); }   // Link's Awakening reads it back every frame
+ NVN(nvnWindowSetPresentInterval, void, NVNwindow *w, int v) {
+-    if (((win_t *)w)->interval != v) { module_t *m = module_of(__builtin_return_address(0));
++    if (((win_t *)w)->interval != v && !dm_fps_steps_fast()) { module_t *m = module_of(__builtin_return_address(0));
+         LOG("[nvn] the game sets present interval %d → %d (from %s+%#llx)", ((win_t *)w)->interval, v, m ? m->name : "?", m ? (unsigned long long)((uint64_t)__builtin_return_address(0) - (uint64_t)m->base) : 0ULL); }
+     ((win_t *)w)->interval = v;
+ }
+@@ -2407,7 +2411,8 @@ static void present_cfg(const win_t *o) {
+     LOG("[nvn] present tick %d Hz, interval mode %s (%s; present interval set by the game %d; %s)", g_hz, g_display_mode ? "display (one frame per tick, a cut)" : "game (original semantics)",
+         m ? "DM_PRESENT_INTERVAL" : "game profile present_interval", o->interval, scr > 0 ? "window, fixed 60 Hz" : "no window, fixed 60 Hz");
+ }
+-static int present_itv(const win_t *o) { int c = fps_present_cap(), k = atomic_load(&g_fs_k); return c ? (k && fstep_on() ? k : 60 / c) : g_display_mode ? 1 : o->interval > 0 ? o->interval : 1; }   // vsyncs per frame that presentation follows
++static int game_interval(const win_t *o) { return o->interval > 1 && !dm_fps_steps_fast() ? o->interval : 1; }
++static int present_itv(const win_t *o) { int c = fps_present_cap(), k = atomic_load(&g_fs_k); return c ? (k && fstep_on() ? k : 60 / c) : g_display_mode ? 1 : game_interval(o); }   // vsyncs per frame that presentation follows
+ // The present interval the game reads back (nvnWindowGetPresentInterval): the one it set, except in display mode, where the window presents at the interval above (1, or the cap's)
+ // whatever the game set, and answering the game's own let it pace for that interval itself (upstream nxnative 028a2631). Luigi's Mansion 3 (30 fps on the Switch, interval 2) reads
+ // the newest frame-history entry and the interval before each present (main+0xb7a4b8): while that frame is not shown it sleeps 16.67 ms per vsync of the interval, and once shown it
+@@ -2430,7 +2435,7 @@ static int link_wait(const win_t *o, uint64_t timeout_ns) {
+ }
+ static uint64_t present_period(const win_t *o) {
+     present_cfg(o);
+-    int was = atomic_load(&g_game_itv), want = o->interval > 0 ? o->interval : 1;
++    int was = atomic_load(&g_game_itv), want = game_interval(o);
+     if (want != was) {
+         atomic_store(&g_game_itv, want);
+         if (want < 2) atomic_store(&g_itv2_since, 0);
+@@ -3549,8 +3554,9 @@ NVN(nvnCommandBufferSetSampleMask, void, NVNcommandBuffer *c, int m) { (void)c;
  NVN(nvnCommandBufferSetConservativeRasterEnable, void, NVNcommandBuffer *c, uint32_t en) { (void)c; if (en & 0xff) ONCE_LOG("SetConservativeRasterEnable on: ignored by the host for now"); }
  NVN(nvnCommandBufferSetTiledCacheAction, void, NVNcommandBuffer *c, NVNtiledCacheAction a) { (void)c; (void)a; }        // Tegra tiled cache hint, no Metal equivalent
  // A bound target's contents may be discarded: they are undefined afterwards, so keeping them is correct (The Great Ace Attorney Chronicles discards colour target 0)
@@ -1488,6 +1539,118 @@ index 57d5277..0ff3895 100644
  }
  // ---------- Queue dependencies (vka_qsched.h), on the worker thread ----------
  uint64_t vka_rp_sub_commit_sig(uint64_t reserved, uint64_t signal);   // vka_exec.c
+diff --git a/dm/host/hle_fpslock.c b/dm/host/hle_fpslock.c
+index 0ead5f4..e5a9f70 100644
+--- a/dm/host/hle_fpslock.c
++++ b/dm/host/hle_fpslock.c
+@@ -11,6 +11,7 @@
+ // fixups UNITY_*). Monolith's native interval controls both the wait and the simulation's elapsed-time step; monolith_fps.py recognizes reviewed engine implementations and derives its
+ // global (MONOLITH_INTERVAL: Xenoblade Chronicles 2 and 3, X DE). These came from upstream nxnative (f5f6d4b5, bd979ced, 62f6a52c, 50aefc12, aa9e0ff7)
+ #include "hle.h"
++#include "../gfx/nvn/nvn_fstep.h"
+ #include <stdatomic.h>
+ #include <stdlib.h>
+ #include <time.h>
+@@ -786,35 +787,90 @@ static void fps_limit_wait(void) {
+ // values; README of the game). The mode the game had is given back when the cap goes up again; one it sets meanwhile (a scene's setup) is the one given back, and the host's
+ // goes in again over it while the cap holds. One frame may run the game's own pick at a change: the gate is the game's own procFrame, which reads the mode before the count
+ // Hold 60 fps (DM_FPS_HOLD60=1 at start, the Android launcher's Game settings; its in-game panel live: nxhost_fps_hold60_set): with no cap below 60, where the game's own
+-// mode is 0 (2 steps on a frame its work overran: a drop to 30 fps at the first long frame, Mario Kart World's free roam), the host writes mode 1, one step every frame. A long
+-// frame then plays slower (one 1/60 s step for a longer frame) instead of halving the frame rate. The game's own other modes stay (2: its 30 fps form for three or four players)
++// mode is 0 (2 steps on a frame its work overran: a drop to 30 fps at the first long frame), the host asks for one refresh a present and runs a second fixed update when
++// the presents fell behind (steps_next), so game time = real time down to 30 fps (upstream dfcc464b, Kart Native 0.1.19; before it one step a frame, slow motion below 60).
++// The game's own other modes stay (2: its 30 fps form for three or four players)
+ static _Atomic int g_hold60 = -1;
+ __attribute__((visibility("default"))) void nxhost_fps_hold60_set(int on) { atomic_store(&g_hold60, on != 0); LOG("main: hold 60 fps %s (the launcher's in-game panel)", on ? "on" : "off"); }
+ static int hold60_on(void) {
+     int v = atomic_load(&g_hold60);
+     if (v >= 0) return v;
+     const char *e = getenv("DM_FPS_HOLD60"); int was = -1; v = e && atoi(e) > 0;
+-    if (atomic_compare_exchange_strong(&g_hold60, &was, v) && v) LOG("main: hold 60 fps on (DM_FPS_HOLD60=1): one framework step a frame where the game's own mode would drop to 30 fps");
++    if (atomic_compare_exchange_strong(&g_hold60, &was, v) && v) LOG("main: hold 60 fps on (DM_FPS_HOLD60=1): every refresh presented, fixed updates catch up with elapsed time");
+     return atomic_load(&g_hold60);
+ }
+ // The host's frame step (hle_nvn.c fstep_hold, a game with FRAME_STEP stubs: Ocarina of Time) takes Hold 60 fps as fps_hold off: frames are not held longer than the cap's
+ // vsyncs, each shown as soon as it is ready, and a late frame's time is paid back one extra step a frame (game time = real time down to 30 fps) instead of the hold going to 2
+ int dm_fps_hold60(void) { return PLAT_ANDROID && hold60_on(); }
+-static struct { int32_t game, mine; uint8_t ours; int nlog; } g_st[NROWS];   // ours: the mode in is the host's (mine); game: the game's own, given back
+-static int steps_cap(int target) { int c = limit_step(target), l = limit_step(limit_raw()); return l && (!c || l < c) ? l : c; }
++// A count can drive both updates and the next window interval. Only detach the
++// latter while the host owns an automatic scene. Preserve the game's readback.
++static _Atomic int g_steps_fast;
++int dm_fps_steps_fast(void) { return atomic_load(&g_steps_fast); }
++typedef struct {
++    int32_t game, mine;
++    int ours, nlog;
++    uint64_t object, last_ns, start_ns;
++    unsigned frames, updates;
++    nvn_fstep clock;
++} steps_state;
++static steps_state g_st[NROWS];
++static int steps_next(steps_state *s, uint64_t now) {
++    double shown = s->last_ns ? (now - s->last_ns) * 60e-9 : 0;
++    if (!s->last_ns) {
++        s->start_ns = now;
++        s->frames = s->updates = 0;
++    } else {
++        s->frames++;
++        s->updates += s->clock.step;
++        if (now - s->start_ns >= 10000000000ull) {
++            LOG("main: fixed steps: scheduled %u updates in %u frames over %.3f s", s->updates, s->frames, (now - s->start_ns) * 1e-9);
++            s->start_ns = now;
++            s->frames = s->updates = 0;
++        }
++    }
++    // A load or suspension must not produce a burst of double updates.
++    if (!s->last_ns || shown >= FSTEP_STALL) s->clock = (nvn_fstep){ .smax = 2 };
++    s->last_ns = now;
++    return nvn_fstep_next(&s->clock, shown, shown, 1, 1, 0, 0);
++}
++static int steps_cap(int target) { int c = limit_step(target), l = dm_fps_limit_step(); return l && (!c || l < c) ? l : c; }
+ static void steps_tick(const lock_t *L, int r, int target, const char *src) {
+     uint64_t obj = row_obj(L); int32_t cur, cnt;
+-    if (!obj || !rd(obj + L->scale, &cur, sizeof cur) || !rd(obj + L->field, &cnt, sizeof cnt)) return;   // not made yet
++    if (!obj || !rd(obj + L->scale, &cur, sizeof cur) || !rd(obj + L->field, &cnt, sizeof cnt)) {   // not made yet
++        g_st[r] = (steps_state){0};
++        atomic_store(&g_steps_fast, 0);
++        return;
++    }
++    if (obj != g_st[r].object) g_st[r] = (steps_state){ .object = obj };
+     int c = steps_cap(target), n = c ? 60 / c : 1, want = n == 2 ? 2 : STEPS_HOLD;
+     int32_t *mode = (int32_t *)(uintptr_t)(obj + L->scale), *count = (int32_t *)(uintptr_t)(obj + L->field);
+-    if (g_st[r].ours && cur != g_st[r].mine) g_st[r].ours = 0;   // the game set its own since (a scene's setup): that is the one to give back
++    if (g_st[r].ours && cur != g_st[r].mine) { g_st[r].ours = 0; g_st[r].last_ns = 0; }   // the game set its own since (a scene's setup): that is the one to give back
+     if (!g_st[r].ours) g_st[r].game = cur;
+-    if (n <= 1) want = hold60_on() && g_st[r].game == 0 ? 1 : -1;   // 60 or no cap: the game's own mode, or one step a frame where its own is 0 (Hold 60 fps)
++    // The framework takes one movie picture a present even when it runs several updates, so a host cap of 30 or 20 starves a 60 Hz movie and its sound. The game's own
++    // multiplayer mode (2) is left alone
++    int hold = n == 1 && g_st[r].game == 0 && hold60_on();
++    int movie = (hold || n > 1) && g_st[r].game != 2 ? dm_movie_hz() : 0;
++    // Where the game's own mode is automatic, the updates of a 60 Hz movie's frames follow elapsed time, as Hold 60's do: one update a present is slow motion below 60 fps
++    // (a clip looping on a screen beside the scene kept Mario Kart World at 36 / 60; upstream 1fb414f7)
++    int fast = movie >= 50 ? g_st[r].game == 0 : hold && !movie;
++    if (movie >= 50) { c = 60; n = 1; want = 1; }
++    else if (movie >= 25 && n > 2) { c = 30; n = 2; want = 2; }
++    else {
++        movie = 0;
++        if (n <= 1) want = hold ? 1 : -1;   // 60 or no cap: the game's own mode, or the host's where its own is 0 (Hold 60 fps)
++    }
++    if (fast) {
++        struct timespec ts;
++        clock_gettime(CLOCK_MONOTONIC, &ts);
++        n = steps_next(&g_st[r], (uint64_t)ts.tv_sec * 1000000000ull + ts.tv_nsec);
++        want = STEPS_HOLD;
++    } else g_st[r].last_ns = 0;
++    atomic_store(&g_steps_fast, fast);
+     if (want >= 0) {
+         if (want == STEPS_HOLD && cnt != n) { dm_guest_write_prepare(count, sizeof *count); __atomic_store_n(count, n, __ATOMIC_RELAXED); }   // the count before the mode that keeps it
+         if (cur != want) {
+             dm_guest_write_prepare(mode, sizeof *mode); __atomic_store_n(mode, want, __ATOMIC_RELAXED); g_st[r].ours = 1; g_st[r].mine = want;
+-            if (g_st[r].nlog < 16) { g_st[r].nlog++; LOG("main: %s %d a frame at %d fps: its mode %d → %d (%s%s%s)", L->what, n, c ? c : 60, cur, want, src, want == 1 ? ", hold 60 fps" : "", c != limit_step(target) ? "; held by the frame limit" : ""); }
++            if (g_st[r].nlog < 16) { g_st[r].nlog++; LOG("main: %s %d a frame at %d fps: its mode %d → %d (%s%s%s)", L->what, n, c ? c : 60, cur, want, src, movie ? ", movie playback" : fast ? ", hold 60 fps with fixed updates" : "", c != limit_step(target) && !movie ? "; held by the frame limit" : ""); }
+         }
+     } else if (g_st[r].ours) {
+         dm_guest_write_prepare(mode, sizeof *mode); __atomic_store_n(mode, g_st[r].game, __ATOMIC_RELAXED); g_st[r].ours = 0;
 diff --git a/dm/host/tests/Makefile b/dm/host/tests/Makefile
 index 89d044d..5cee7b6 100644
 --- a/dm/host/tests/Makefile
@@ -1852,6 +2015,68 @@ index 0000000..9659441
 +    printf("t_android_fgpace: ok\n");
 +    return 0;
 +}
+diff --git a/dm/host/tests/t_fpslock.c b/dm/host/tests/t_fpslock.c
+index 05318a7..213dc4d 100644
+--- a/dm/host/tests/t_fpslock.c
++++ b/dm/host/tests/t_fpslock.c
+@@ -7,6 +7,8 @@
+ #define DM_FPS_NHALF_ROWS 1
+ #define DM_TEST_PIN 1   // sead_pin runs on the Mac here, so the start-up path of the pin is tested, not only sead_pin_wanted
+ #include "../hle_fpslock.c"
++static int movie_hz;
++int dm_movie_hz(void) { return movie_hz; }
+ #include <assert.h>
+ #include <math.h>
+ #include <sys/mman.h>
+@@ -354,15 +356,39 @@ static void steps_check(int which) {
+     nxhost_fps_limit_set(45); assert(dm_fps_limit_step() == 30); dm_fps_lock_tick(); assert(*mode == 2 && writes == 10);
+     dm_fps_target_set(20, "test"); dm_fps_lock_tick(); assert(*mode == STEPS_HOLD && *count == 3);   // the lower of the cap and the limit
+     nxhost_fps_limit_set(0); dm_fps_target_set(0, "test"); dm_fps_lock_tick(); assert(*mode == 0 && dm_fps_limit_step() == 0);
+-    // Hold 60 fps: one step a frame where the game's own mode is 0 (it would drop to 2 steps after a long frame); the game's own 30 fps form (2) stays; off gives 0 back
+-    int w = writes;
+-    nxhost_fps_hold60_set(1); dm_fps_lock_tick(); assert(*mode == 1 && writes == w + 1);
+-    dm_fps_lock_tick(); assert(writes == w + 1);
+-    dm_fps_target_set(30, "test"); dm_fps_lock_tick(); assert(*mode == 2);   // a cap of 30 still wins
+-    dm_fps_target_set(60, "test"); dm_fps_lock_tick(); assert(*mode == 1);   // back to 60: held again (the game's own was 0)
+-    *mode = 2; dm_fps_lock_tick(); assert(*mode == 2);   // the game picks its own 30 fps form (three or four players): left as it is
+-    *mode = 0; dm_fps_lock_tick(); assert(*mode == 1);   // and back to its 0: held again
+-    nxhost_fps_hold60_set(0); dm_fps_lock_tick(); assert(*mode == 0);   // off: the game's own 0
++    // Hold 60: one refresh per present, with extra updates as time accrues.
++    for (int fps = 30; fps <= 60; fps += 5) {
++        steps_state st = {0};
++        uint64_t now = 0;
++        int total = 0;
++        for (int i = 0; i < fps * 60; i++) {
++            now = 1000000000ull + i * 1000000000ull / fps;
++            int n = steps_next(&st, now);
++            assert(n == 1 || n == 2);
++            total += n;
++        }
++        assert(total >= 3598 && total <= 3600);
++        assert(steps_next(&st, now + 2000000000ull) == 1 && st.clock.debt == 0);
++    }
++    nxhost_fps_hold60_set(1); dm_fps_lock_tick(); assert(*mode == STEPS_HOLD && *count == 1 && dm_fps_steps_fast());
++    dm_fps_target_set(30, "test"); dm_fps_lock_tick(); assert(*mode == 2 && !dm_fps_steps_fast());   // a cap of 30 still wins
++    dm_fps_target_set(60, "test"); dm_fps_lock_tick(); assert(*mode == STEPS_HOLD && dm_fps_steps_fast());
++    *mode = 2; dm_fps_lock_tick(); assert(*mode == 2 && !dm_fps_steps_fast());   // the game picks its own 30 fps form (three or four players): left as it is
++    *mode = 0; dm_fps_lock_tick(); assert(*mode == STEPS_HOLD && dm_fps_steps_fast());
++    movie_hz = 60; dm_fps_lock_tick(); assert(*mode == STEPS_HOLD && dm_fps_steps_fast());
++    movie_hz = 0; dm_fps_lock_tick(); assert(*mode == STEPS_HOLD && dm_fps_steps_fast());
++    nxhost_fps_hold60_set(0); dm_fps_lock_tick(); assert(*mode == 0 && !dm_fps_steps_fast());   // off: the game's own 0
++    // A movie takes a picture a present; the cap comes back when it ends
++    dm_fps_target_set(30, "test"); dm_fps_lock_tick(); assert(*mode == 2);
++    movie_hz = 60; dm_fps_lock_tick(); assert(*mode == STEPS_HOLD && *count == 1 && dm_fps_steps_fast());
++    for (int i = 0, total = 0; i < 30; i++) {   // two presents 1/30 s apart owe two updates each
++        g_st[0].last_ns -= 33333333;
++        dm_fps_lock_tick(); assert(*mode == STEPS_HOLD && (*count == 1 || *count == 2) && dm_fps_steps_fast());
++        total += *count;
++        if (i == 29) assert(total >= 59);
++    }
++    movie_hz = 0; dm_fps_lock_tick(); assert(*mode == 2 && !dm_fps_steps_fast());
++    dm_fps_target_set(0, "test"); dm_fps_lock_tick(); assert(*mode == 0);
+     munmap(base, len);
+ }
+ 
 diff --git a/docs/advanced_settings.tsv b/docs/advanced_settings.tsv
 index 6b7a570..f5b1e16 100644
 --- a/docs/advanced_settings.tsv
@@ -1951,7 +2176,7 @@ index 6b7a570..f5b1e16 100644
  DM_VK_UBWC	developer	Graphics			text			both							
  DM_VK_UB_DEFER	developer	Graphics			text			both							
 diff --git a/docs/agents/game-patches.md b/docs/agents/game-patches.md
-index ecf23d0..38cf64e 100644
+index ecf23d0..a0663d5 100644
 --- a/docs/agents/game-patches.md
 +++ b/docs/agents/game-patches.md
 @@ -44,6 +44,7 @@ Every patch bound tighter than it could be: the open gaps, then the blocked, kep
@@ -1962,6 +2187,140 @@ index ecf23d0..38cf64e 100644
  | `game` → `host` | the languages the game ships: another language becomes the nearest it has | runtime | gap | judgement | 1 | `languages`: [The Legend of Zelda: Ocarina of Time](../../dm/games/0400486024DEC000/README.md) | a console gives a game a language of its control data (NACP), which a .nup does not carry: the list comes from the package's own data when the control data can be read (a phone's Thai reached a game that has none) |
  | `build` → `engine` | the dynamic resolution's level lists, lowered at load to fit DM_WINDOW_SIZE (the Android launcher's Game resolution) | rendering | gap | judgement | 1 | `res_levels`: [Pokemon Pokopia](../../dm/games/0400A3A01EE4C000/README.md) | KTGL's size table and level lists, at fixed offsets per main build; a fingerprint of the controller that picks the list (oe::GetOperationMode, oe::GetCurrentGraphicsScale, the 34-level table) could find them in other KTGL games |
  | `build` → `engine` | the dynamic resolution's range steered while the game runs (DM_DRS, the Android launcher's Dynamic resolution) | rendering | gap | judgement | 1 | `drs_ctl`: [Donkey Kong Bananza](../../dm/games/040074A01BF12000/README.md) | four places in sead / agl's MaintainGpuPercentage controller, at fixed offsets per main build (each checked for its instruction); a fingerprint of the controller could find them in other games on that engine |
+@@ -333,7 +334,7 @@ Every patch bound tighter than it could be: the open gaps, then the blocked, kep
+   - gate 24608 at `+0x850d3c`: nn::ui2d::Layout::Build main+0x850680, its build done (mov w0,#1); x19 the layout, the root pane at +0x18
+   - gate 24608 at `+0x13cb50`: the game's own layout class's build main+0x13c94c, done (ldp x20,x19,[sp,#0x1e0]: x19 is still the layout); the root pane at +0x18
+   - host [dkb_wide.c:41](../../dm/host/android/dkb_wide.c#L41): build check
+-  - host [hle_fpslock.c:55](../../dm/host/hle_fpslock.c#L55): engine frame limit set to fps_target: sead frame-rate controller minimum interval
++  - host [hle_fpslock.c:56](../../dm/host/hle_fpslock.c#L56): engine frame limit set to fps_target: sead frame-rate controller minimum interval
+ 
+ ### EA SPORTS FC 27
+ 
+@@ -342,7 +343,7 @@ Every patch bound tighter than it could be: the open gaps, then the blocked, kep
+ - **`build` → `engine`**, frame rate, blocked: one Frostbite game here, judgement: Frostbite's frame regulator at a fixed pointer. Engine code other Frostbite games ship (the simulation's own rate is already set by name)
+ 
+ - **1.8d.310c `main`** `a48c0de3…`
+-  - host [hle_fpslock.c:122](../../dm/host/hle_fpslock.c#L122): engine frame limit set to fps_target: FIFA frame regulator
++  - host [hle_fpslock.c:123](../../dm/host/hle_fpslock.c#L123): engine frame limit set to fps_target: FIFA frame regulator
+ 
+ ### FINAL FANTASY TACTICS - The Ivalice Chronicles
+ 
+@@ -428,7 +429,7 @@ Every patch bound tighter than it could be: the open gaps, then the blocked, kep
+ - **`build` → `engine`**, frame rate, blocked: one game on that engine here, judgement: Next Level Games' frame limiter target at a fixed address. The studio's engine, which its other games ship
+ 
+ - **1.4.0 `main`** `79e5950f…`
+-  - host [hle_fpslock.c:107](../../dm/host/hle_fpslock.c#L107): engine frame limit set to fps_target: NLG frame limiter target
++  - host [hle_fpslock.c:108](../../dm/host/hle_fpslock.c#L108): engine frame limit set to fps_target: NLG frame limiter target
+ 
+ ### Mario + Rabbids® Sparks of Hope
+ 
+@@ -496,7 +497,7 @@ Every patch bound tighter than it could be: the open gaps, then the blocked, kep
+ - **`build` → `engine`**, frame rate, blocked: one RE Engine game here, judgement: RE Engine's frame limit at a fixed pointer. Engine code other RE Engine games ship
+ 
+ - **16.0.2 `main`** `c9a3dd77…`
+-  - host [hle_fpslock.c:103](../../dm/host/hle_fpslock.c#L103): engine frame limit set to fps_target: RE Engine frame limit
++  - host [hle_fpslock.c:104](../../dm/host/hle_fpslock.c#L104): engine frame limit set to fps_target: RE Engine frame limit
+ 
+ ### Need For Speed™ Hot Pursuit Remastered
+ 
+@@ -507,11 +508,11 @@ Every patch bound tighter than it could be: the open gaps, then the blocked, kep
+ 
+ - **1.0.3 `main`** `799d1061…` ([patches.py:7](../../dm/games/010029B0118E8000/patches.py#L7))
+   - cut `+0x4835a4`: frame limiter spin: b.gt main+0x483588 → nop (the host paces the frames)
+-  - host [hle_fpslock.c:112](../../dm/host/hle_fpslock.c#L112): engine frame limit set to fps_target: Criterion 60 fps mode
+-  - host [hle_fpslock.c:113](../../dm/host/hle_fpslock.c#L113): engine frame limit set to fps_target: Criterion frame ticks
+-  - host [hle_fpslock.c:114](../../dm/host/hle_fpslock.c#L114): engine frame limit set to fps_target: Criterion frame ticks / 10
+-  - host [hle_fpslock.c:115](../../dm/host/hle_fpslock.c#L115): engine frame limit set to fps_target: Criterion 2D game step
+-  - host [hle_fpslock.c:116](../../dm/host/hle_fpslock.c#L116): engine frame limit set to fps_target: Criterion 3D game step
++  - host [hle_fpslock.c:113](../../dm/host/hle_fpslock.c#L113): engine frame limit set to fps_target: Criterion 60 fps mode
++  - host [hle_fpslock.c:114](../../dm/host/hle_fpslock.c#L114): engine frame limit set to fps_target: Criterion frame ticks
++  - host [hle_fpslock.c:115](../../dm/host/hle_fpslock.c#L115): engine frame limit set to fps_target: Criterion frame ticks / 10
++  - host [hle_fpslock.c:116](../../dm/host/hle_fpslock.c#L116): engine frame limit set to fps_target: Criterion 2D game step
++  - host [hle_fpslock.c:117](../../dm/host/hle_fpslock.c#L117): engine frame limit set to fps_target: Criterion 3D game step
+ 
+ ### NieR:Automata The End of YoRHa Edition (010056B015FE8000)
+ 
+@@ -530,7 +531,7 @@ Every patch bound tighter than it could be: the open gaps, then the blocked, kep
+   - cut `+0x9bf4d4`: dynamic resolution: optimal frame cost 32.01 -> 16.005 ms at 60 fps (second load)
+   - cut `+0x9bf4f8`: dynamic resolution: good frame cost 30 -> 15 ms at 60 fps
+   - launcher capabilities: DYNAMIC_RESOLUTION
+-  - host [hle_fpslock.c:188](../../dm/host/hle_fpslock.c#L188): frame interval and dynamic-resolution floor
++  - host [hle_fpslock.c:189](../../dm/host/hle_fpslock.c#L189): frame interval and dynamic-resolution floor
+ 
+ ### NieR:Automata The End of YoRHa Edition (0100B8E016F76000)
+ 
+@@ -549,7 +550,7 @@ Every patch bound tighter than it could be: the open gaps, then the blocked, kep
+   - cut `+0x9c08e8`: dynamic resolution lower bound follows the selected preset
+   - cut `+0x9c08f4`: dynamic resolution lower bound follows the selected preset
+   - launcher capabilities: DYNAMIC_RESOLUTION
+-  - host [hle_fpslock.c:189](../../dm/host/hle_fpslock.c#L189): frame interval and dynamic-resolution floor
++  - host [hle_fpslock.c:190](../../dm/host/hle_fpslock.c#L190): frame interval and dynamic-resolution floor
+ 
+ ### Paper Mario: The Thousand-Year Door
+ 
+@@ -568,7 +569,7 @@ Every patch bound tighter than it could be: the open gaps, then the blocked, kep
+ - **`build` → `game`**, frame rate, blocked: one build on hand, and the function that builds the chain is not located yet, checked: main d4b150b29a931cd3 (1.0.2): the chain is that of a community cheat for this build, its first pointer lies in bss; the code that makes the chain was not found: Persona 5 Royal's present interval at the end of a fixed pointer chain. The game's own display object behind a global of main, at offsets of this build
+ 
+ - **1.0.2 `main`** `d4b150b2…`
+-  - host [hle_fpslock.c:84](../../dm/host/hle_fpslock.c#L84): engine frame limit set to fps_target: Persona 5 Royal present interval
++  - host [hle_fpslock.c:85](../../dm/host/hle_fpslock.c#L85): engine frame limit set to fps_target: Persona 5 Royal present interval
+ 
+ ### Pikmin 4
+ 
+@@ -606,7 +607,7 @@ Every patch bound tighter than it could be: the open gaps, then the blocked, kep
+ - **`build` → `engine`**, frame rate, gap, judgement: Unity's Application.targetFrameRate at a fixed address. An IL2CPP player registers the setter by its icall name, so the field can be found in any Unity game; whether to raise it stays the profile's
+ 
+ - **1.3.0 `main`** `94ceae32…`
+-  - host [hle_fpslock.c:95](../../dm/host/hle_fpslock.c#L95): engine frame limit set to fps_target: Unity targetFrameRate
++  - host [hle_fpslock.c:96](../../dm/host/hle_fpslock.c#L96): engine frame limit set to fps_target: Unity targetFrameRate
+ 
+ ### Pokémon Legends: Arceus
+ 
+@@ -628,7 +629,7 @@ Every patch bound tighter than it could be: the open gaps, then the blocked, kep
+   - cut `+0xcab198`: dress-up slot (part index) empty: skip main+0x64f970 (cbz x0 → main+0xcab1b8 instead of main+0xcab1a8)
+   - cut `+0xcab224`: dress-up slot (part index) empty: skip main+0x64f970 (cbz x0 → main+0xcab244 instead of main+0xcab234)
+   - cut `+0xcab274`: dress-up slot (part index + 7) empty: skip main+0x64f970 (cbz x0 → main+0xcab294 instead of main+0xcab284)
+-  - host [hle_fpslock.c:92](../../dm/host/hle_fpslock.c#L92): engine frame limit set to fps_target: Game Freak frame time of interval 2
++  - host [hle_fpslock.c:93](../../dm/host/hle_fpslock.c#L93): engine frame limit set to fps_target: Game Freak frame time of interval 2
+ 
+ ### Pokémon Shining Pearl
+ 
+@@ -637,7 +638,7 @@ Every patch bound tighter than it could be: the open gaps, then the blocked, kep
+ - **`build` → `engine`**, frame rate, gap, judgement: Unity's Application.targetFrameRate at a fixed address. An IL2CPP player registers the setter by its icall name, so the field can be found in any Unity game; whether to raise it stays the profile's
+ 
+ - **1.3.0 `main`** `38f59cbd…`
+-  - host [hle_fpslock.c:98](../../dm/host/hle_fpslock.c#L98): engine frame limit set to fps_target: Unity targetFrameRate
++  - host [hle_fpslock.c:99](../../dm/host/hle_fpslock.c#L99): engine frame limit set to fps_target: Unity targetFrameRate
+ 
+ ### Pokémon Sword
+ 
+@@ -646,7 +647,7 @@ Every patch bound tighter than it could be: the open gaps, then the blocked, kep
+ - **`build` → `game`**, frame rate, blocked: one version of each game on hand, checked: Sword main a3b75bcd3311385a and Shield main a16802625e7826bf (1.3.2): the same offset in both: Game Freak's frame time of present interval 2 at a fixed address (Pokémon Sword and Shield). The game's own table of frame times by present interval (16666667, 33333334, 50000000 ... ns as 64-bit words), which a search for those values could find in any build
+ 
+ - **1.3.2 `main`** `a3b75bcd…`
+-  - host [hle_fpslock.c:91](../../dm/host/hle_fpslock.c#L91): engine frame limit set to fps_target: Game Freak frame time of interval 2
++  - host [hle_fpslock.c:92](../../dm/host/hle_fpslock.c#L92): engine frame limit set to fps_target: Game Freak frame time of interval 2
+ 
+ ### Super Mario Bros. Wonder - Nintendo Switch 2 Edition
+ 
+@@ -717,7 +718,7 @@ Every patch bound tighter than it could be: the open gaps, then the blocked, kep
+ - **`build` → `game`**, frame rate, blocked: one build on hand, checked: main 9f221e1afa65ba54 (1.1.0), where the row was found: Grezzo's frame governor enable and last-frame-slow bytes at a fixed address (Echoes of Wisdom). The game's own frame governor, rewritten since Link's Awakening (no least and most bytes): the game manager is a static object the frame task's code names, which a function fingerprint could find
+ 
+ - **1.1.0 `main`** `9f221e1a…`
+-  - host [hle_fpslock.c:76](../../dm/host/hle_fpslock.c#L76): engine frame limit set to fps_target: Grezzo frame governor enable
++  - host [hle_fpslock.c:77](../../dm/host/hle_fpslock.c#L77): engine frame limit set to fps_target: Grezzo frame governor enable
+ 
+ ### The Legend of Zelda: Link's Awakening
+ 
+@@ -728,7 +729,7 @@ Every patch bound tighter than it could be: the open gaps, then the blocked, kep
+ 
+ - **1.1.0 `main`** `909e904a…` ([patches.py:12](../../dm/games/01006BB00C6F0000/patches.py#L12))
+   - cut `+0x10cd070`: physics completion task release (calls its own destructor): ldr x8,[x0] → ret (no longer destroyed; the step function rebuilds it in place every step)
+-  - host [hle_fpslock.c:63](../../dm/host/hle_fpslock.c#L63): engine frame limit set to fps_target: Grezzo frame controller extra vsyncs
++  - host [hle_fpslock.c:64](../../dm/host/hle_fpslock.c#L64): engine frame limit set to fps_target: Grezzo frame controller extra vsyncs
+ 
+ ### The Legend of Zelda: Ocarina of Time
+ 
 @@ -838,6 +839,7 @@ Profile keys (`game.tsv`) whose value changes what the host does, set away from
  
  | Key and value | Games | Binding | Why |
@@ -1999,9 +2358,18 @@ index 60e761f..85927fe 100644
  ## NVN objects
  
 diff --git a/docs/env_switches.tsv b/docs/env_switches.tsv
-index 3f4b098..ce16059 100644
+index 3f4b098..b56cf8f 100644
 --- a/docs/env_switches.tsv
 +++ b/docs/env_switches.tsv
+@@ -87,7 +87,7 @@ DM_FORCE_STRICT	diagnostic	`=1` makes the loader fail on forced-hook entries no
+ DM_FPS	switch	`30` or `60` pins the frame rate the display link and frame pacing aim for; otherwise it follows the game's present interval (60, or 30 when the game asks for 30)
+ DM_FPS_DECOUPLE	switch	`0` turns off the frame-rate decoupling at start (Android, default 1; the launcher passes it when Full game speed at low frame rates is off, and its in-game panel switches it while the game runs, `nxhost_fps_decouple_set`): sead's frame-rate controller, which the rewriter gates in the main of a game whose profile opts in (`fps_decouple sead`; `dm/tools/nso_code.py` `sead_find`, `hle_fpslock.c` `sead_rate`), then hands the game 60 / its present interval, so the game runs slow when frames come late (Donkey Kong Bananza); the controller's longest interval stays pinned at 1 where presentation follows the host's tick (`sead_pin_wanted`), so it cannot step 1/30 s a 1/60 s frame; for a game with `fps_decouple skip` (Mario Tennis Fever) it turns off the frame skip through the game's draw flag (`android/mtf_speed.c`, `dm_fps_decouple_on`)
+ DM_FPS_HOLD	player	`on` / `off` overrides the profile's `fps_hold`: whether late frames may raise the hold above the frame cap's vsyncs (on by default)
+-DM_FPS_HOLD60	switch	`1` holds a framework of whole fixed steps a frame (a profile's `fps_steps` rows: Mario Kart World) at one step every frame with no cap below 60, where the game's own mode would run two (30 fps) after a frame its work overran (Android, default 0; the launcher passes it when Hold 60 fps is on, and its in-game panel switches it while the game runs, `nxhost_fps_hold60_set`; `hle_fpslock.c` `steps_tick`). A long frame then plays slower instead of dropping to 30. A game with the host's frame step (Ocarina of Time) takes it as `DM_FPS_HOLD=off`, live (`hle_nvn.c` `fstep_hold`): no hold above the cap's vsyncs, late time paid back one extra step a frame
++DM_FPS_HOLD60	switch	`1` enables Hold 60 fps (Android, off by default). In automatic scenes of an `fps_steps` game at 60 or uncapped, the host requests one refresh per present and schedules up to two fixed updates to catch up with elapsed time. The 30 and 20 caps still win; a 60 Hz movie under those caps gets the same schedule while it plays. A game with the host's frame step (Ocarina of Time) takes it as `DM_FPS_HOLD=off`, live (`hle_nvn.c` `fstep_hold`): no hold above the cap's vsyncs, late time paid back one extra step a frame
+ DM_FPS_LIMIT	player	`=<fps>` (Android, live, default the profile's `fps_limit`, else 0 = none) the most frames a second the game may run at (`hle_fpslock.c` `fps_limit_wait`, a wait before each present); the launcher sets it from the frame limit of a paced game (`fps_decouple`) or of a game whose profile has `fps_limit` (the player's own choice only); `0` turns a profile's limit off
+ DM_FPS_PATIENCE	switch	`=<seconds>` (default 3; 0 = the game's own) how long the game's frame-rate controller waits on late frames before it steps to a slower rate, long enough for the GPU to clock up
+ DM_FPS_PIN	switch	`0` lets the game's frame-rate controller switch between rates again where the GPU or the frame limit already paces the game (default 1, Android, with presentation on the host's tick, `DM_PRESENT_INTERVAL=display`: held at its fastest rate, which avoids a hitch about once a second)
 @@ -146,6 +146,7 @@ DM_LSFG_DLL	path	`=<file>` (Android, restart) the `Lossless.dll` frame generatio
  DM_LSFG_DUMP	switch	`=<n>` (live; set another value to dump again) the next n game frames that generate write the frame generation chain's images (inputs, flow input, motion fields) and their generated frames as PNGs into the DM_CTL folder, `lsfg-<count>-<name>.png`; each dump holds the present (diagnostic)
  DM_LSFG_FIT	switch	`0` (Android, live, default 1) frame generation's chain keeps the size of the game's picture (the window texture's crop) when the screen shows it smaller; by default a picture shown smaller on both sides goes into the chain at the size it is shown at, and the generated frames have that size (`vka_framegen.c`, `vka_present_picture_size`)
