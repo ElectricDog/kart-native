@@ -1,0 +1,80 @@
+name: turnip-lowreg
+# By hand: the test driver in drivers/turnip-lowreg, with and without its patch, as workflow artifacts. Publishes nothing.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      matrix:
+        kind: [plain, lowreg]
+    env:
+      MESA_COMMIT: 2648b2059f1a412d64a8700dbbb75bbb4a768b0e
+      KIND: ${{ matrix.kind }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq ninja-build bison flex glslang-tools zip > /dev/null
+          pip install --break-system-packages -q meson mako pyyaml packaging
+      - name: Mesa
+        run: |
+          git init -q mesa && cd mesa
+          git fetch -q --depth=1 https://gitlab.freedesktop.org/mesa/mesa.git "$MESA_COMMIT"
+          git checkout -q --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$MESA_COMMIT"
+          if [ "$KIND" = lowreg ]; then git apply ../drivers/turnip-lowreg/fewer-registers.patch; git diff --stat; fi
+      - name: Build
+        run: |
+          NDK=${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}; cat "$NDK/source.properties"
+          bin=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin
+          id=$( { echo "$MESA_COMMIT $KIND"; cat drivers/turnip-lowreg/fewer-registers.patch; } | sha1sum | cut -d' ' -f1)
+          cat > cross.ini <<EOF
+          [binaries]
+          ar = '$bin/llvm-ar'
+          c = ['$bin/aarch64-linux-android34-clang']
+          cpp = ['$bin/aarch64-linux-android34-clang++', '-fno-exceptions', '-fno-unwind-tables', '-fno-asynchronous-unwind-tables', '-static-libstdc++']
+          c_ld = 'lld'
+          cpp_ld = 'lld'
+          strip = '$bin/llvm-strip'
+          pkg-config = ['/usr/bin/false']
+
+          [host_machine]
+          system = 'android'
+          cpu_family = 'aarch64'
+          cpu = 'armv8'
+          endian = 'little'
+          EOF
+          meson setup out mesa --cross-file=cross.ini -Dbuildtype=release -Db_lto=false -Dstrip=false -Db_ndebug=true \
+            -Dplatforms=android -Dplatform-sdk-version=34 -Dandroid-stub=true -Dandroid-libbacktrace=disabled -Dgallium-drivers= -Dvulkan-drivers=freedreno \
+            -Dfreedreno-kmds=kgsl -Dvulkan-beta=true -Dllvm=disabled -Dgles1=disabled -Dgles2=disabled -Dopengl=false -Dglx=disabled -Degl=disabled \
+            -Dzstd=disabled -Dexpat=disabled -Dvalgrind=disabled -Dlibunwind=disabled -Dperfetto=false -Dvideo-codecs= -Dtu-build-id="$id" \
+            "-Dcpp_args=-Wno-c++11-narrowing"
+          ninja -C out src/freedreno/vulkan/libvulkan_freedreno.so
+          mkdir zip
+          "$bin/llvm-strip" -o zip/libvulkan_freedreno.so out/src/freedreno/vulkan/libvulkan_freedreno.so
+          "$bin/llvm-readelf" -d zip/libvulkan_freedreno.so | grep -E "NEEDED|SONAME"
+          "$bin/llvm-readelf" -lW zip/libvulkan_freedreno.so | grep LOAD
+          if [ "$KIND" = lowreg ]; then name="Turnip Thor low registers (test)"; else name="Turnip Thor plain (test)"; fi
+          cat > zip/meta.json <<EOF
+          {
+            "schemaVersion": 1,
+            "name": "$name",
+            "description": "Mesa 2648b2059f for the Adreno 740, $KIND. A Kart Native test build.",
+            "author": "Mesa contributors; fewer-registers by Royal-Leiru (Evenwake)",
+            "packageVersion": "1",
+            "vendor": "Mesa",
+            "driverVersion": "27.0.0-devel-2648b2059f-$KIND",
+            "minApi": 30,
+            "libraryName": "libvulkan_freedreno.so"
+          }
+          EOF
+          python3 -m json.tool zip/meta.json > /dev/null
+          (cd zip && zip -q -X "../turnip-thor-$KIND.zip" libvulkan_freedreno.so meta.json); sha256sum turnip-thor-*.zip; ls -l turnip-thor-*.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: turnip-thor-${{ matrix.kind }}
+          path: turnip-thor-*.zip
